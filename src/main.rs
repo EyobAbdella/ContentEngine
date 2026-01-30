@@ -1,20 +1,16 @@
+mod reels;
 use dotenvy::dotenv;
 use teloxide::prelude::*;
 use std::env;
+use reels::ReelDownloader;
 
 
-#[tokio::main]
-async fn main() {
-    dotenv().ok();
-    let telegram_api_key = env::var("TELEGRAM_API_KEY").expect("TELEGRAM_API_KEY not set");
 
-    let bot = Bot::new(telegram_api_key);
 
-    teloxide::repl(bot, |bot: Bot, msg: Message| async move {
-        if let Some(text) = msg.text() {
-            bot.send_message(msg.chat.id, "Hello").await?;
-        }
-        Ok(())
-    } ).await;
+fn main(){
+    let downloader = ReelDownloader::new();
+    let shortcode = downloader.extract_shortcode("https://www.instagram.com/reel/DQvTzG3DCDw/?igsh=aDVwenZwNzM0dHR0");
+    let data =  downloader.fetch_metadata(&shortcode); 
 
+    println!("data: {:#?}", data);
 }
