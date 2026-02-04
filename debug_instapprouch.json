@@ -1,0 +1,147 @@
+{
+  "__isXDTGraphMediaInterface": "XDTGraphVideo",
+  "__typename": "XDTGraphVideo",
+  "accessibility_caption": null,
+  "can_see_insights_as_brand": false,
+  "caption_is_edited": false,
+  "clips_music_attribution_info": {
+    "artist_name": "ghost_fantazma1",
+    "audio_id": "24314674688231005",
+    "should_mute_audio": false,
+    "should_mute_audio_reason": "",
+    "song_name": "Original audio",
+    "uses_original_audio": true
+  },
+  "coauthor_producers": [],
+  "commenting_disabled_for_viewer": false,
+  "comments_disabled": false,
+  "dash_info": {
+    "is_dash_eligible": false,
+    "number_of_qualities": 0,
+    "video_dash_manifest": null
+  },
+  "dimensions": {
+    "height": 1136,
+    "width": 640
+  },
+  "display_resources": [
+    {
+      "config_height": 1136,
+      "config_width": 640,
+      "src": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-15/622692302_1542705993452776_2385681014337514550_n.jpg?stp=dst-jpg_e15_tt6&efg=eyJ2ZW5jb2RlX3RhZyI6ImltYWdlX3VybGdlbi42NDB4MTEzNi5zZHIuZjcxODc4LmRlZmF1bHRfY292ZXJfZnJhbWUuYzIifQ&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=104&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=0j4Fq3wM70AQ7kNvwFzHaY5&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afo0ypk17hTJo5LhjilKlesgEz7rhdlHTXwcG8S_wwWoIA&oe=69823B4A&_nc_sid=8353fa"
+    },
+    {
+      "config_height": 1331,
+      "config_width": 750,
+      "src": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-15/622692302_1542705993452776_2385681014337514550_n.jpg?stp=dst-jpg_e15_tt6&efg=eyJ2ZW5jb2RlX3RhZyI6ImltYWdlX3VybGdlbi42NDB4MTEzNi5zZHIuZjcxODc4LmRlZmF1bHRfY292ZXJfZnJhbWUuYzIifQ&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=104&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=0j4Fq3wM70AQ7kNvwFzHaY5&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afo0ypk17hTJo5LhjilKlesgEz7rhdlHTXwcG8S_wwWoIA&oe=69823B4A&_nc_sid=8353fa"
+    },
+    {
+      "config_height": 1917,
+      "config_width": 1080,
+      "src": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-15/622692302_1542705993452776_2385681014337514550_n.jpg?stp=dst-jpg_e15_tt6&efg=eyJ2ZW5jb2RlX3RhZyI6ImltYWdlX3VybGdlbi42NDB4MTEzNi5zZHIuZjcxODc4LmRlZmF1bHRfY292ZXJfZnJhbWUuYzIifQ&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=104&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=0j4Fq3wM70AQ7kNvwFzHaY5&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afo0ypk17hTJo5LhjilKlesgEz7rhdlHTXwcG8S_wwWoIA&oe=69823B4A&_nc_sid=8353fa"
+    }
+  ],
+  "display_url": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-15/622692302_1542705993452776_2385681014337514550_n.jpg?stp=dst-jpg_e15_tt6&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=104&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=0j4Fq3wM70AQ7kNvwFzHaY5&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afo0ypk17hTJo5LhjilKlesgEz7rhdlHTXwcG8S_wwWoIA&oe=69823B4A&_nc_sid=8353fa",
+  "edge_media_preview_like": {
+    "count": 843,
+    "edges": []
+  },
+  "edge_media_to_caption": {
+    "edges": [
+      {
+        "node": {
+          "created_at": "1769527017",
+          "id": "18032384594782544",
+          "text": "#arsenal #manchester"
+        }
+      }
+    ]
+  },
+  "edge_media_to_comment": {
+    "count": 39,
+    "edges": [],
+    "page_info": {
+      "end_cursor": "",
+      "has_next_page": true
+    }
+  },
+  "edge_media_to_sponsor_user": {
+    "edges": []
+  },
+  "edge_media_to_tagged_user": {
+    "edges": []
+  },
+  "edge_related_profiles": {
+    "edges": []
+  },
+  "edge_web_media_to_related_media": {
+    "edges": []
+  },
+  "encoding_status": null,
+  "fact_check_information": null,
+  "fact_check_overall_rating": null,
+  "gating_info": null,
+  "has_audio": false,
+  "has_ranked_comments": false,
+  "id": "3819391650104140768",
+  "is_ad": false,
+  "is_affiliate": false,
+  "is_paid_partnership": false,
+  "is_published": true,
+  "is_video": true,
+  "like_and_view_counts_disabled": false,
+  "location": {
+    "address_json": "{\"street_address\": \"\", \"zip_code\": \"\", \"city_name\": \"Addis Ababa, Ethiopia\", \"region_name\": \"\", \"country_code\": \"\", \"exact_city_match\": true, \"exact_region_match\": false, \"exact_country_match\": false}",
+    "has_public_page": true,
+    "id": "220596416",
+    "name": "Addis Ababa, Ethiopia",
+    "slug": "addis-ababa-ethiopia"
+  },
+  "media_overlay_info": null,
+  "media_preview": "ABgq5/FWo76SNNgxx0J7D0/wphhxGHBzkZI9Ocf561WCk0xjndnOWJJ96KTFFAi69wTCIio4xhu+B2rbsURYQcD5xnt3qvBo4dN8zFcjOBjge5NEKvGu2L96oyB2I9+nQ1EjSK3fRGRdRiOZlHAB/nzRWtFp8d0WLuRJntj8+ev4GiqWxMk4uzNC/l+ZYz93qff/APVWc+Ax2ZAq7qX3l+h/nUNqoZ8EAjHesnuejSVoKXk9PnuV1wOeQR0x60Ur8E/U0VJ0WT3Vz//Z",
+  "nft_asset_info": null,
+  "owner": {
+    "blocked_by_viewer": false,
+    "edge_followed_by": {
+      "count": 4235
+    },
+    "edge_owner_to_timeline_media": {
+      "count": 26
+    },
+    "followed_by_viewer": false,
+    "full_name": "Ghost Fantazma",
+    "has_blocked_viewer": false,
+    "id": "75972038259",
+    "is_embeds_disabled": false,
+    "is_private": false,
+    "is_unpublished": false,
+    "is_verified": false,
+    "pass_tiering_recommendation": true,
+    "profile_pic_url": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-19/546696185_17853470334534260_4625294752060537164_n.jpg?stp=dst-jpg_s150x150_tt6&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLmRqYW5nby4xMDgwLmMyIn0&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=108&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=fvLyiQ18qL8Q7kNvwGODumo&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afo6HI0C_CF2z8wl1f8jP27AKNH3lQXDlrmQVd9prdI88A&oe=69826055&_nc_sid=8353fa",
+    "requested_by_viewer": false,
+    "restricted_by_viewer": null,
+    "username": "ghost_fantazma1"
+  },
+  "pinned_for_users": [],
+  "product_type": "clips",
+  "sensitivity_friction_info": null,
+  "sharing_friction_info": {
+    "bloks_app_url": null,
+    "should_have_sharing_friction": false
+  },
+  "shortcode": "DUBNHhCjOPg",
+  "taken_at_timestamp": 1769527015,
+  "thumbnail_src": "https://instagram.fadd2-1.fna.fbcdn.net/v/t51.2885-15/622692302_1542705993452776_2385681014337514550_n.jpg?stp=c0.248.640.640a_dst-jpg_e15_tt6&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_cat=104&_nc_oc=Q6cZ2QFOpqXL-cyM9h_YlOoNGy4pj5VtafFBHesEBQC7Wn3XJp0ijOP4MygabN-nv1O6IMo&_nc_ohc=0j4Fq3wM70AQ7kNvwFzHaY5&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&edm=AE-LrgUBAAAA&ccb=7-5&oh=00_Afrt8MvNJ2Rtt4qiCJ3-cTn8sgyU9ha4tKo4gYyY27lqbQ&oe=69823B4A&_nc_sid=8353fa",
+  "title": "",
+  "tracking_token": "eyJ2ZXJzaW9uIjo1LCJwYXlsb2FkIjp7ImlzX2FuYWx5dGljc190cmFja2VkIjp0cnVlLCJ1dWlkIjoiNzFjODY0NzBjZTJiNGI4NmEyYmM3OGQ5MTQ0ZjYyMTIzODE5MzkxNjUwMTA0MTQwNzY4In0sInNpZ25hdHVyZSI6IiJ9",
+  "upcoming_event": null,
+  "video_duration": 135.605,
+  "video_play_count": 16842,
+  "video_url": "https://instagram.fadd2-1.fna.fbcdn.net/o1/v/t2/f2/m86/AQOuauQXtQqazYBU5u36mFARqZwDWGnKpKbxKJb0YPlXdAk5gI8Ac9gRxE7PhwG-TGBGLCIWp_wSyPcF-8DJhPDz8ZFahElmCeUj18c.mp4?_nc_cat=107&_nc_oc=AdkfF_1A-QXpxsA-z8U_RuiIoPJ_zfZ2Nr8H-dDD1ACbx_LUf6T8clqwVVgW-B6sZ4M&_nc_sid=5e9851&_nc_ht=instagram.fadd2-1.fna.fbcdn.net&_nc_ohc=WVSivbCHQR4Q7kNvwGzZa70&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNTc2LmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTc4NzAxNzUxNDQ1MzQyNjAsImFzc2V0X2FnZV9kYXlzIjoyLCJ2aV91c2VjYXNlX2lkIjoxMDA5OSwiZHVyYXRpb25fcyI6MTM1LCJ1cmxnZW5fc291cmNlIjoid3d3In0%3D&ccb=17-1&_nc_gid=hR-HG78NTbpEFKRaAz8OJg&_nc_zt=28&vs=521e3d390f80c7d4&_nc_vs=HBksFQIYUmlnX3hwdl9yZWVsc19wZXJtYW5lbnRfc3JfcHJvZC82NzQwOUE1RDc0OEIwRTU2QzlFMTkxNUNDQzIzNDA4RV92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzBDNDYxN0I5N0UxMEM4ODBBODZFNTVBNTE5MDY5MDk3X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwKIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRUAACbog4OZjLW-PxUCKAJDMywXQGDyHKwIMScYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZeadAQA&oh=00_AfoxBiRjg-KNLsTil3YU_YhK1cxtQAu_gaZOiIt997m4kg&oe=697E6D68",
+  "video_view_count": 8851,
+  "viewer_can_reshare": true,
+  "viewer_has_liked": false,
+  "viewer_has_saved": false,
+  "viewer_has_saved_to_collection": false,
+  "viewer_in_photo_of_you": false
+}

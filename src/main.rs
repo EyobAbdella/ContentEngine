@@ -1,16 +1,31 @@
 mod reels;
-use dotenvy::dotenv;
-use teloxide::prelude::*;
-use std::env;
 use reels::ReelDownloader;
+use teloxide::prelude::*;
+use dotenvy::dotenv;
+use std::env;
+use std::sync::Arc;
 
+#[tokio::main]
+async fn main() {
+    dotenv().ok();
 
+    let reel_downloader = Arc::new(ReelDownloader::new());
+    let bot = Bot::from_env();
 
+    teloxide::repl(bot, {
+        let reel_downloader = Arc::clone(&reel_downloader);
 
-fn main(){
-    let downloader = ReelDownloader::new();
-    let shortcode = downloader.extract_shortcode("https://www.instagram.com/reel/DQvTzG3DCDw/?igsh=aDVwenZwNzM0dHR0");
-    let data =  downloader.fetch_metadata(&shortcode); 
+        move |bot: Bot, msg: Message| {
+            let reel_downloader = Arc::clone(&reel_downloader);
 
-    println!("data: {:#?}", data);
+            async move {
+                if let Some(text) = msg.text() {
+                    bot.send_message(msg.chat.id, "Hello :)").await?;
+                    reel_downloader.run(text).await;
+                }
+                Ok(())
+            }
+        }
+    })
+    .await;
 }
