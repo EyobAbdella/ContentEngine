@@ -20,8 +20,8 @@ async fn main() {
 
             async move {
                 if let Some(text) = msg.text() {
-                    bot.send_message(msg.chat.id, "Hello :)").await?;
                     reel_downloader.run(text).await;
+                    bot.send_message(msg.chat.id, "Reel downloaded Successfully").await?;
                 }
                 Ok(())
             }
