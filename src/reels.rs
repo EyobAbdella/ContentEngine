@@ -1,10 +1,9 @@
-use reqwest::{Client, Response};
+use reqwest::{Client };
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::{json, Value};
 use regex::Regex;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -111,13 +110,13 @@ impl ReelDownloader {
         Ok(())
     }
 
-    pub async fn run(&self, url: &str) {
+    pub async fn run(&self, url: &str) -> Option<String> {
         let shortcode = self.get_shortcode_from_url(url);
         let data = match self.fetch_metadata(&shortcode).await {
             Some(d) => d,
             None => {
                 println!("Failed to fetch metadata");
-                return;
+                return None;
             }
         };
 
@@ -130,7 +129,7 @@ impl ReelDownloader {
             None => {
                 println!("xdt_shortcode_media not found in response");
                 let _ = std::fs::write("debug_instapprouch.json", serde_json::to_string_pretty(&data).unwrap());
-                return;
+                return None;
             }
         };
 
@@ -140,9 +139,16 @@ impl ReelDownloader {
 
         if let Some(url) = video_url {
             println!("Found video URL: {}...", &url[..50.min(url.len())]);
-            let _ = self.download_video(url, &format!("{}.mp4", shortcode)).await;
+            let output_path = format!("./files/repost/{}.mp4", shortcode);
+            println!("{:?}", output_path);
+            if let Err(e) = self.download_video(url, &output_path).await{
+                println!("Download failed: {e}");
+                return None;
+            }
+            Some(output_path)
         } else {
             println!("This post does not appear to contain a video_url.");
+            None
         }
     }
 }
