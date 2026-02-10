@@ -158,18 +158,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75984efb6ed102a0d42db99afb6c1948f0380d1d91808d5529916e6c08b49d8d"
 
 [[package]]
-name = "content-engine"
-version = "0.1.0"
-dependencies = [
- "dotenvy",
- "regex",
- "reqwest",
- "serde_json",
- "teloxide",
- "tokio",
-]
-
-[[package]]
 name = "convert_case"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1419,6 +1407,18 @@ name = "takecell"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20f34339676cdcab560c9a82300c4c2581f68b9369aedf0fae86f2ff9565ff3e"
+
+[[package]]
+name = "telegram-bot"
+version = "0.1.0"
+dependencies = [
+ "dotenvy",
+ "regex",
+ "reqwest",
+ "serde_json",
+ "teloxide",
+ "tokio",
+]
 
 [[package]]
 name = "teloxide"

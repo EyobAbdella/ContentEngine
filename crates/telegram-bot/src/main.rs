@@ -1,5 +1,5 @@
-mod reels;
-use reels::ReelDownloader;
+mod reel_downloader;
+use reel_downloader::ReelDownloader;
 use teloxide::prelude::*;
 use dotenvy::dotenv;
 use std::sync::Arc;
@@ -18,8 +18,15 @@ async fn main() {
 
             async move {
                 if let Some(reel_url) = msg.text() {
-                    let _video_path = reel_downloader.run(reel_url).await;
-                    bot.send_message(msg.chat.id, "Reel downloaded Successfully").await?;
+                    if let Some(_video_path)= reel_downloader.run(reel_url).await{
+                        bot.send_message(msg.chat.id, "reel downloaded successfully").await?;
+
+                    }  else {
+                        bot.send_message(msg.chat.id, "Failed to download reel").await?;
+                    }
+
+                } else {
+                    bot.send_message(msg.chat.id, "No reel url provided").await?;
                 }
                 Ok(())
             }

@@ -139,7 +139,7 @@ impl ReelDownloader {
 
         if let Some(url) = video_url {
             println!("Found video URL: {}...", &url[..50.min(url.len())]);
-            let output_path = format!("./files/repost/{}.mp4", shortcode);
+            let output_path = format!("./files/videos/repost/{}.mp4", shortcode);
             println!("{:?}", output_path);
             if let Err(e) = self.download_video(url, &output_path).await{
                 println!("Download failed: {e}");

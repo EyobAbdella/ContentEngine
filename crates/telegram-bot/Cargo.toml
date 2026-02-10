@@ -1,0 +1,12 @@
+[package]
+name = "telegram-bot"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+dotenvy = "0.15.7"
+regex = "1.12.2"
+reqwest = { version = "0.11", features = ["blocking", "json", "gzip", "brotli", "deflate", "cookies"] }
+serde_json = "1.0.149"
+teloxide = { version = "0.12", features = ["macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
