@@ -15,10 +15,14 @@ async fn main() -> Result<()> {
 
     emulator.create_session().await?;
     sleep(Duration::from_secs(5)).await;
-    emulator.tap_on_screen(64, 135).await?;
-    sleep(Duration::from_secs(15)).await;
-    emulator.terminate_app("com.instagram.android").await?;
+    emulator.tap_on_screen(500, 820).await?;
+    sleep(Duration::from_secs(10)).await;
+    emulator.wait_until_text_disappears("AndroidWifi").await?;
+    emulator.tap_on_screen(84, 158).await?;
     emulator.close_session().await?;
+    emulator.terminate_app("com.android.settings").await?;
     Ok(())
 }
+
+
 

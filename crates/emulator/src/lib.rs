@@ -3,23 +3,28 @@ use reqwest::Client;
 use serde_json::json;
 use anyhow::Result;
 use std::path::Path;
+use tokio::time::{sleep, Duration};
 
 
 pub struct Emulator {
     device: String,
     appium_url: String,
     session_id: Option<String>,
+    app_package: String,
+    app_activity: String,
     client: Client,
     
 }
 
 
 impl Emulator {
-    pub fn new(device: &str, appium_url: &str) -> Self{
+    pub fn new(device: &str, appium_url: &str, app_package: &str, app_activity: &str) -> Self{
         Self {
             device: device.to_string(),
             appium_url: appium_url.to_string(),
             session_id: None,
+            app_package: app_package.to_string(),
+            app_activity: app_activity.to_string(),
             client: Client::new(),
         }
     }
@@ -33,8 +38,10 @@ impl Emulator {
                     "platformName": "Android",
                     "appium:automationName": "UiAutomator2",
                     "appium:deviceName": self.device,
-                    "appium:appPackage": "com.instagram.android",
-                    "appium:appActivity": ".activity.MainTabActivity",
+                    "appium:appPackage": self.app_package,
+                    "appium:appActivity": self.app_activity,
+                    // "appium:appPackage": "com.instagram.android",
+                    // "appium:appActivity": ".activity.MainTabActivity",
                     "appium:noReset": true,
                    "appium:forceAppLaunch": true
                 }
@@ -143,7 +150,30 @@ impl Emulator {
         }
     }
 
+    pub async fn wait_until_text_disappears(&self, text: &str) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("Appium session not initialized"));
+        println!("waiting for text '{text}' to disappear....");
 
+        loop {
+            let payload = json!({
+                "using": "xpath",
+                "value": format!("//*[contains(@text, '{}')]", text)
+            });
+
+            let res = self.client.post(format!("{}/session/{:?}/element", self.appium_url, session_id)).json(&payload).send().await?;
+            let body: serde_json::Value = res.json().await?;
+
+            if body.get("value").and_then(|v| v.get("error")).is_some(){
+                println!("Text disappeared");
+                break;
+            }
+
+            println!("Still visible..");
+            sleep(Duration::from_secs(5)).await;
+        }
+
+        Ok(())
+    }
 
 }
 

@@ -13,7 +13,14 @@ async fn main() {
     dotenv().ok();
 
     let reel_downloader = Arc::new(ReelDownloader::new());
-    let emulator = Arc::new(Mutex::new(Emulator::new("192.168.8.105:5555","http://localhost:4723")));
+    let emulator = Arc::new(Mutex::new(
+            Emulator::new(
+               "192.168.8.105:5555",
+               "http://localhost:4723",
+               "com.instagram.android",
+               ".activity.MainTabActivity"
+            )
+        ));
 
  
 
@@ -34,7 +41,7 @@ async fn main() {
                             return Ok(());
                         }
 
-                        sleep(Duration::from_secs(20)).await;
+                        sleep(Duration::from_secs(10)).await;
 
                         if let Err(e) = emu.create_session().await {
                             bot.send_message(msg.chat.id, format!("session error: {e}")).await?;
@@ -47,12 +54,12 @@ async fn main() {
                             return Ok(());
                         }
 
-                        sleep(Duration::from_secs(10)).await;
+                        sleep(Duration::from_secs(5)).await;
                         if let Err(e) = emu.tap_on_screen(1026, 72).await {
                             bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
                             return Ok(());
                         }
-                        sleep(Duration::from_secs(10)).await;
+                        sleep(Duration::from_secs(8)).await;
                         if let Err(e) = emu.tap_on_screen(975, 1740).await {
                             bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
                             return Ok(());
@@ -62,14 +69,20 @@ async fn main() {
                             bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
                             return Ok(());
                         }
-                        sleep(Duration::from_secs(10)).await;
+
+                        sleep(Duration::from_secs(5)).await;
+                        if let Err(e) = emu.wait_until_text_disappears("open to finish").await{
+                            bot.send_message(msg.chat.id, format!("wait until text disappears error: {e}")).await?;
+                            return Ok(());
+                        }
+                        sleep(Duration::from_secs(5)).await;
                         if let Err(e) = emu.close_session().await{
                             bot.send_message(msg.chat.id, format!("close session error: {e}")).await?;
                             return Ok(());
                         
                         }
 
-                        sleep(Duration::from_secs(60)).await;
+                        sleep(Duration::from_secs(10)).await;
                         if let Err(e) = emu.terminate_app("com.instagram.android").await{
                             bot.send_message(msg.chat.id, format!("app terminate error: {e}")).await?;
                             return Ok(());
