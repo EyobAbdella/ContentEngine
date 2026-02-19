@@ -1,7 +1,8 @@
-use std::process::Command;
+use tokio::process::Command;
 use reqwest::Client;
 use serde_json::json;
 use anyhow::Result;
+use std::path::Path;
 
 
 pub struct Emulator {
@@ -66,17 +67,40 @@ impl Emulator {
         Ok(())
     }
 
-    pub fn push_media_to_android(&self, local_path: &str, remote_path: &str) -> Result<()>{
+    pub async fn push_media_to_android(&self, local_path: &str, remote_path: &str) -> Result<()>{
         let status = Command::new("adb")
             .args(["-s", &self.device, "push", local_path, remote_path])
-            .status()?;
+            .status().await?;
 
-        if status.success(){
-            Ok(())
-        } else {
-            Err(anyhow::anyhow!("Adb push failed"))
+        if !status.success(){
+
+            return Err(anyhow::anyhow!("Adb push failed"));
+        } 
+
+        let file_name = Path::new(local_path)
+            .file_name()
+            .ok_or_else(|| anyhow::anyhow!("Invalid local path"))?
+            .to_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid file name"))?;
+
+        let remote_file_uri = format!("file://{}/{}", remote_path.trim_end_matches('/'), file_name);
+
+        let scan_status = Command::new("adb")
+            .args([
+                "-s",
+                &self.device,
+                "shell",
+                "am",
+                "broadcast",
+                "-a",
+                "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                "-d",
+                &remote_file_uri
+            ]).status().await?;
+        if !scan_status.success(){
+           return Err(anyhow::anyhow!("Media scan broadcast failed"));
         }
-
+        Ok(())
     }
 
 
@@ -107,4 +131,27 @@ impl Emulator {
         Ok(())
 
     }
+
+    pub async fn terminate_app(&self, app_id: &str) -> Result<()>{
+        let status = Command::new("adb")
+            .args(["-s", &self.device, "shell", "am", "force-stop", app_id]).status().await?;
+        if status.success(){
+            println!("{app_id} terminated successfully");
+            Ok(())
+        } else {
+            Err(anyhow::anyhow!("{app_id} terminated failed"))
+        }
+    }
+
+
+
 }
+
+
+
+
+
+
+
+
+

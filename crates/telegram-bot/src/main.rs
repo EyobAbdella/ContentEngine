@@ -1,24 +1,80 @@
+
 mod reel_downloader;
 use reel_downloader::ReelDownloader;
 use teloxide::prelude::*;
 use dotenvy::dotenv;
 use std::sync::Arc;
+use emulator::Emulator;
+use tokio::time::{sleep, Duration};
+use tokio::sync::Mutex;
 
 #[tokio::main]
 async fn main() {
     dotenv().ok();
 
     let reel_downloader = Arc::new(ReelDownloader::new());
+    let emulator = Arc::new(Mutex::new(Emulator::new("192.168.8.105:5555","http://localhost:4723")));
+
+ 
+
     let bot = Bot::from_env();
 
     teloxide::repl(bot, {
 
         move |bot: Bot, msg: Message| {
             let reel_downloader = Arc::clone(&reel_downloader);
+            let emulator = Arc::clone(&emulator);
 
             async move {
                 if let Some(reel_url) = msg.text() {
-                    if let Some(_video_path)= reel_downloader.run(reel_url).await{
+                    if let Some(video_path)= reel_downloader.run(reel_url).await{
+                        let mut emu = emulator.lock().await;
+                        if let Err(e) = emu.push_media_to_android(&video_path, "/sdcard/Download").await{
+                            bot.send_message(msg.chat.id, format!("Push media to android emulator error: {e}")).await?;
+                            return Ok(());
+                        }
+
+                        sleep(Duration::from_secs(20)).await;
+
+                        if let Err(e) = emu.create_session().await {
+                            bot.send_message(msg.chat.id, format!("session error: {e}")).await?;
+                            return Ok(());
+                        }
+
+                        sleep(Duration::from_secs(20)).await;
+                        if let Err(e) = emu.tap_on_screen(64, 135).await {
+                            bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
+                            return Ok(());
+                        }
+
+                        sleep(Duration::from_secs(10)).await;
+                        if let Err(e) = emu.tap_on_screen(1026, 72).await {
+                            bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
+                            return Ok(());
+                        }
+                        sleep(Duration::from_secs(10)).await;
+                        if let Err(e) = emu.tap_on_screen(975, 1740).await {
+                            bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
+                            return Ok(());
+                        }
+                        sleep(Duration::from_secs(10)).await;
+                        if let Err(e) = emu.tap_on_screen(850, 1690).await {
+                            bot.send_message(msg.chat.id, format!("Tap error: {e}")).await?;
+                            return Ok(());
+                        }
+                        sleep(Duration::from_secs(10)).await;
+                        if let Err(e) = emu.close_session().await{
+                            bot.send_message(msg.chat.id, format!("close session error: {e}")).await?;
+                            return Ok(());
+                        
+                        }
+
+                        sleep(Duration::from_secs(60)).await;
+                        if let Err(e) = emu.terminate_app("com.instagram.android").await{
+                            bot.send_message(msg.chat.id, format!("app terminate error: {e}")).await?;
+                            return Ok(());
+                        }
+
                         bot.send_message(msg.chat.id, "reel downloaded successfully").await?;
 
                     }  else {
@@ -34,3 +90,4 @@ async fn main() {
     })
     .await;
 }
+
