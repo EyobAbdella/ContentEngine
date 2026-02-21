@@ -74,7 +74,7 @@ impl Emulator {
         Ok(())
     }
 
-    pub async fn push_media_to_android(&self, local_path: &str, remote_path: &str) -> Result<()>{
+    pub async fn push_media_to_android(&self, local_path: &str, remote_path: &str) -> Result<String>{
         let status = Command::new("adb")
             .args(["-s", &self.device, "push", local_path, remote_path])
             .status().await?;
@@ -107,7 +107,7 @@ impl Emulator {
         if !scan_status.success(){
            return Err(anyhow::anyhow!("Media scan broadcast failed"));
         }
-        Ok(())
+        Ok(remote_file_uri)
     }
 
 
@@ -150,8 +150,33 @@ impl Emulator {
         }
     }
 
+    pub async fn input_text(&self, find_by: &str, selector: &str, text: &str) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+
+        let find_payload = json!({
+            "using": find_by,
+            "value": selector 
+        });
+
+        let res = self.client.post(format!("{}/session/{}/element", self.appium_url, session_id)).json(&find_payload).send().await?;
+
+        let body: serde_json::Value = res.json().await?;
+
+        let element_id = body["value"]["element-6066-11e4-a52e-4f735466cecf"].as_str().ok_or_else(|| anyhow::anyhow!("Element not found"))?;
+
+        let type_payload = json!({
+            "text": text
+        });
+
+        self.client.post(format!("{}/session/{}/element/{}/value", self.appium_url, session_id, element_id)).json(&type_payload).send().await?;
+
+        println!("Typed text: {text}");
+
+        Ok(())
+    }
+
     pub async fn wait_until_text_disappears(&self, text: &str) -> Result<()> {
-        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("Appium session not initialized"));
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("Appium session not initialized"))?;
         println!("waiting for text '{text}' to disappear....");
 
         loop {
@@ -160,7 +185,7 @@ impl Emulator {
                 "value": format!("//*[contains(@text, '{}')]", text)
             });
 
-            let res = self.client.post(format!("{}/session/{:?}/element", self.appium_url, session_id)).json(&payload).send().await?;
+            let res = self.client.post(format!("{}/session/{}/element", self.appium_url, session_id)).json(&payload).send().await?;
             let body: serde_json::Value = res.json().await?;
 
             if body.get("value").and_then(|v| v.get("error")).is_some(){
@@ -173,6 +198,27 @@ impl Emulator {
         }
 
         Ok(())
+    }
+
+
+    pub async fn sleep_random_secs(min_secs: u8, max_secs: u8){
+        let secs = rand::random_range(min_secs..=max_secs);
+        println!("sleeping for {secs} seconds");
+        sleep(Duration::from_secs(secs as u64)).await;
+    }
+
+    pub async fn delete_file_from_emulator(&self, remote_path: &str) -> Result<()> {
+        let status = Command::new("adb")
+            .args(["-s", &self.device, "shell", "rm", "-f", remote_path])
+            .status()
+            .await?;
+        if status.success(){
+            println!("file deleted from the emulator: {remote_path}");
+            Ok(())
+        } else {
+            Err(anyhow::anyhow!("Failed to delete file from android: {remote_path}"))
+        }
+
     }
 
 }

@@ -1,7 +1,6 @@
 use emulator::Emulator;
 use anyhow::Result;
 use tokio::time::{sleep, Duration};
-use tokio::process::Command;
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -9,8 +8,10 @@ async fn main() -> Result<()> {
 
 
     let mut emulator = Emulator::new(
-        "192.168.8.105:5555",
-        "http://localhost:4723"
+            "192.168.8.105:5555",
+           "http://localhost:4723",
+           "com.instagram.android",
+           ".activity.MainTabActivity"
     );
 
     emulator.create_session().await?;
