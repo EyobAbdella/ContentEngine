@@ -6,6 +6,8 @@ use std::collections::HashMap;
 use std::io::{self};
 use std::thread::sleep;
 use std::time::Duration;
+use std::path::Path;
+use tokio::fs::create_dir_all;
 
 const METADATA_DOC_ID: &str = "10015901848480474";
 const USER_AGENT: &str =
@@ -92,6 +94,9 @@ impl ReelDownloader {
 
     async fn download_video(&self, video_url: &str, output_path: &str) -> io::Result<()>{
         println!("Download Video to {}...", output_path);
+        if let Some(parent) = Path::new(output_path).parent(){
+            create_dir_all(parent).await?;
+        }
         let resp = self
                 .client
                 .get(video_url)
