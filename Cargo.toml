@@ -1,5 +1,7 @@
 [workspace]
-members = ["crates/emulator",
+members = [
+    "crates/backend",
+    "crates/emulator",
     "crates/telegram-bot"
 ]
 
