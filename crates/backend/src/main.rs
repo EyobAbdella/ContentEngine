@@ -1,4 +1,5 @@
-use axum::{routing::get, Json, Router};
+use std::collections::HashMap;
+use axum::{routing::get, Json, Router, extract::Query};
 use scraper::{Html, Selector};
 use serde::Serialize;
 use chrono::{Local, NaiveDate};
@@ -7,6 +8,13 @@ use chrono::{Local, NaiveDate};
 struct Article {
     title: String,
     link: String,
+}
+
+#[derive(Serialize)]
+struct ArticleDetail{
+    title: String,
+    body: String,
+    image: String,
 }
 
 fn extract_articles(html: &str) -> Vec<(String, String)> {
@@ -58,7 +66,46 @@ async fn is_today_article(url: &str) -> Result<bool, String> {
     Ok(article_date == Local::now().date_naive())
 }
 
-#[axum::debug_handler]
+async fn get_detail_news(Query(params): Query<HashMap<String, String>>) -> Json<ArticleDetail>{
+    let url = match params.get("link"){
+        Some(url) => url,
+        None => {
+            return Json(ArticleDetail {
+                title: "No link provided".to_string(),
+                body: "".to_string(),
+                image: "".to_string(),
+            });}
+    };
+
+    let body= match fetch_page(url).await{
+        Ok(b) => b,
+        Err(e) => return Json(ArticleDetail {title: format!("fetch_page error {e}").to_string(), body: "".to_string(), image: "".to_string()}),
+    };
+
+    let document = Html::parse_document(&body);
+    let article_body_selector = Selector::parse("div.article-body").unwrap();
+    let article_title_selector = Selector::parse("span.article-card-header__title-words").unwrap();
+    let article_image_selector = Selector::parse("picture source").unwrap();
+    let article_body = document.select(&article_body_selector).next().map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string()).unwrap();
+    let article_title = document.select(&article_title_selector).next().map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string()).unwrap();
+    let article_image = document
+    .select(&article_image_selector)
+    .next() 
+    .and_then(|el| el.value().attr("srcset")) 
+    .map(|src| {
+        if src.starts_with("http") {
+            src.to_string()
+        } else {
+            format!("https://www.arsenal.com{}", src)
+        }
+    })
+    .unwrap_or_else(|| "".to_string()); 
+    
+
+    Json(ArticleDetail {title: article_title, body: article_body, image: article_image})
+
+}
+
 async fn get_news() -> Json<Vec<Article>> {
     let url = "https://www.arsenal.com/news?field_article_arsenal_team_value=men&revision_information=";
 
@@ -84,12 +131,14 @@ async fn get_news() -> Json<Vec<Article>> {
 
 #[tokio::main]
 async fn main() {
-    let app = Router::new().route("/", get(get_news));
+    let app = Router::new().route("/", get(get_news))
+        .route("/detail", get(get_detail_news));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8000")
         .await
-        .unwrap();
+        .expect("failed to bind tcp listener");
 
     println!("Server running at localhost:8000");
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(listener, app).await.expect("failed to start server");
 }
+
