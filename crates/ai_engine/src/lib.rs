@@ -1,5 +1,9 @@
 use reqwest::Client;
 use serde_json::json;
+use dotenv::dotenv;
+use std::env;
+
+
 pub struct AiRequest{
     system_prompt: String,
     input: String,
@@ -18,7 +22,8 @@ impl AiRequest{
     }
     
    pub async fn generate_text(&self) -> Result<String, reqwest::Error>{
-        let api_key = "";
+        dotenv().ok();
+        let api_key = env::var("OPENROUTER_API_KEY").expect("OPENROUTER_API_KEY not set in .env");
         let body = json!({
             "model": "nvidia/nemotron-3-nano-30b-a3b:free",
             "messages": [

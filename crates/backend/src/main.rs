@@ -3,6 +3,8 @@ use axum::{routing::get, Json, Router, extract::Query};
 use scraper::{Html, Selector};
 use serde::Serialize;
 use chrono::{Local, NaiveDate};
+use ai_engine::AiRequest;
+use shared::constants::SYSTEM_PROMPT;
 
 #[derive(Serialize)]
 struct Article {
@@ -11,6 +13,7 @@ struct Article {
 }
 
 #[derive(Serialize)]
+#[allow(dead_code)]
 struct ArticleDetail{
     title: String,
     body: String,
@@ -66,45 +69,75 @@ async fn is_today_article(url: &str) -> Result<bool, String> {
     Ok(article_date == Local::now().date_naive())
 }
 
-async fn get_detail_news(Query(params): Query<HashMap<String, String>>) -> Json<ArticleDetail>{
-    let url = match params.get("link"){
+
+async fn get_detail_news(Query(params): Query<HashMap<String, String>>) -> Json<serde_json::Value> {
+
+
+    let url = match params.get("link") {
         Some(url) => url,
-        None => {
-            return Json(ArticleDetail {
-                title: "No link provided".to_string(),
-                body: "".to_string(),
-                image: "".to_string(),
-            });}
+        None => return Json(serde_json::json!({"error": "No link provided"})),
     };
 
-    let body= match fetch_page(url).await{
+    let body = match fetch_page(url).await {
         Ok(b) => b,
-        Err(e) => return Json(ArticleDetail {title: format!("fetch_page error {e}").to_string(), body: "".to_string(), image: "".to_string()}),
+        Err(e) => return Json(serde_json::json!({"error": format!("fetch_page error: {e}")})),
     };
 
-    let document = Html::parse_document(&body);
-    let article_body_selector = Selector::parse("div.article-body").unwrap();
-    let article_title_selector = Selector::parse("span.article-card-header__title-words").unwrap();
-    let article_image_selector = Selector::parse("picture source").unwrap();
-    let article_body = document.select(&article_body_selector).next().map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string()).unwrap();
-    let article_title = document.select(&article_title_selector).next().map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string()).unwrap();
-    let article_image = document
-    .select(&article_image_selector)
-    .next() 
-    .and_then(|el| el.value().attr("srcset")) 
-    .map(|src| {
-        if src.starts_with("http") {
-            src.to_string()
-        } else {
-            format!("https://www.arsenal.com{}", src)
-        }
-    })
-    .unwrap_or_else(|| "".to_string()); 
-    
+    let (article_title, article_body, article_image) = {
+        let document = Html::parse_document(&body);
+        let article_body_selector = Selector::parse("div.article-body").unwrap();
+        let article_title_selector = Selector::parse("span.article-card-header__title-words").unwrap();
+        let article_image_selector = Selector::parse("picture source").unwrap();
 
-    Json(ArticleDetail {title: article_title, body: article_body, image: article_image})
+        let body = document
+            .select(&article_body_selector)
+            .next()
+            .map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string())
+            .unwrap_or_default();
+        let title = document
+            .select(&article_title_selector)
+            .next()
+            .map(|text| text.text().collect::<Vec<_>>().join("").trim().to_string())
+            .unwrap_or_default();
+        let image = document
+            .select(&article_image_selector)
+            .next()
+            .and_then(|el| el.value().attr("srcset"))
+            .map(|src| if src.starts_with("http") { src.to_string() } else { format!("https://www.arsenal.com{}", src) })
+            .unwrap_or_default();
 
+        (title, body, image)
+    }; 
+
+    let ai_input = format!("title: {}\nbody: {}", article_title, article_body);
+
+    let ai_request = AiRequest::new(&SYSTEM_PROMPT, &ai_input);
+
+    let ai_response = match ai_request.generate_text().await {
+        Ok(resp) => resp,
+        Err(e) => format!("AI generation error: {e}"),
+    };
+
+    let outer: serde_json::Value = serde_json::from_str(&ai_response)
+    .expect("Invalid provider JSON");
+
+    let content = outer["choices"][0]["message"]["content"]
+        .as_str()
+        .unwrap_or("")
+        .trim();
+
+    let inner_json: serde_json::Value =
+        serde_json::from_str(content).unwrap_or_else(|_| {
+            serde_json::json!({
+                "error": "AI did not return valid JSON",
+                "raw": content
+            })
+        });
+
+    Json(inner_json)
 }
+
+
 
 async fn get_news() -> Json<Vec<Article>> {
     let url = "https://www.arsenal.com/news?field_article_arsenal_team_value=men&revision_information=";

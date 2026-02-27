@@ -18,6 +18,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ai_engine"
+version = "0.1.0"
+dependencies = [
+ "dotenv",
+ "reqwest 0.13.2",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "alloc-no-stdlib"
 version = "2.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -174,12 +184,14 @@ dependencies = [
 name = "backend"
 version = "0.1.0"
 dependencies = [
+ "ai_engine",
  "axum",
  "chrono",
  "reqwest 0.13.2",
  "scraper",
  "serde",
  "serde_json",
+ "shared",
  "tokio",
 ]
 
@@ -520,6 +532,12 @@ dependencies = [
  "quote",
  "syn 2.0.114",
 ]
+
+[[package]]
+name = "dotenv"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77c90badedccf4105eca100756a0b1289e191f6fcbdadd3cee1d2f614f97da8f"
 
 [[package]]
 name = "dotenvy"
@@ -1960,6 +1978,8 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "rustls-platform-verifier",
+ "serde",
+ "serde_json",
  "sync_wrapper 1.0.2",
  "tokio",
  "tokio-rustls",
@@ -2296,6 +2316,10 @@ checksum = "170fb83ab34de17dc69aa7c67482b22218ddb85da56546f9bd6b929e32a05930"
 dependencies = [
  "stable_deref_trait",
 ]
+
+[[package]]
+name = "shared"
+version = "0.1.0"
 
 [[package]]
 name = "shlex"
