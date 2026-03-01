@@ -1,5 +1,8 @@
 use grammers_client::{Client, SenderPool};
+use grammers_client::update::Update;
+use grammers_client::client::UpdatesConfiguration;
 use grammers_session::storages::SqliteSession;
+use std::collections::HashSet;
 use std::error::Error;
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -22,6 +25,7 @@ async fn main() -> Result<(), Box<dyn Error>>{
     let session = Arc::new(SqliteSession::open("telegram_session.db").await?);
     let pool = SenderPool::new(session, api_id);
     let handle = pool.handle;
+    let updates_channel = pool.updates;
     let client = Client::new(handle); 
     let runner = pool.runner; 
     let network_handle = tokio::spawn(async move {
@@ -64,18 +68,43 @@ async fn main() -> Result<(), Box<dyn Error>>{
         }
     }
 
-    let mut dialogs = client.iter_dialogs();
-    if let Some(dialog) = dialogs.next().await?{
-        let peer  = dialog.peer();
-        println!("connected, latest chat: {}", peer.name().unwrap_or("unknown"));
-        let mut messages = client.iter_messages(dialog.peer_ref());
-
-        if let Some(last_msg) = messages.next().await?{
-            println!("last message text: {}", last_msg.text());
+    println!("resolving target channels...");
+    let target_usernames = vec!["@Arsenal_London", "@Arsenalc", "@LinuxEy0"];
+    let mut target_ids = HashSet::new();
+    
+    for username in &target_usernames {
+        let clean_username = username.trim_start_matches('@');
+        match client.resolve_username(clean_username).await {
+            Ok(Some(peer)) => {
+                println!("resolved {} to {:?}", username, peer.id());
+                target_ids.insert(peer.id());
+            }
+            Ok(None) => println!("could not find channel: {}", username),
+            Err(e) => println!("error resolving {}: {}", username, e),
         }
     }
 
-    client.disconnect();
+    if target_ids.is_empty() {
+        println!("warning: no target channels resolved successfully");
+    }
+
+    println!("listening for new messages from target channels...");
+    let mut updates = client.stream_updates(updates_channel, UpdatesConfiguration::default()).await;
+    
+    while let Ok(update) = updates.next().await {
+       if let Update::NewMessage(message) = update {
+           let peer_id = message.peer_id();
+           if target_ids.contains(&peer_id) {
+               let chat_name = message.peer().and_then(|p| p.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
+               let sender_name = message.sender().and_then(|s| s.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
+               println!("[{}] {}: {}", chat_name, sender_name, message.text());
+           }
+       }
+    }
+
+
     let _ = network_handle.await;
+    client.disconnect();
+
     Ok(())
 }
