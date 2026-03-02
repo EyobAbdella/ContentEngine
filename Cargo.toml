@@ -5,7 +5,7 @@ members = ["crates/ai_engine",
     "crates/shared",
     "crates/content_listener",
     "crates/telegram-bot"
-]
+, "crates/automation_service"]
 
 resolver = "2"
 

@@ -8,10 +8,16 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use dotenv::dotenv;
 use std::env;
+use tokio::fs::create_dir_all;
+
+
 
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>>{
+
+    let media_dir = "files/content_listener/media";
+    create_dir_all(media_dir).await?;
     dotenv().ok();
 
     let api_id: i32 = env::var("TELEGRAM_API_ID").expect("telegram api_id not set in .env")
@@ -21,6 +27,8 @@ async fn main() -> Result<(), Box<dyn Error>>{
     let api_hash: &str = &env::var("TELEGRAM_API_HASH").expect("telegram api_hash not set in .env");
 
     println!("connecting to telegram");
+
+
 
     let session = Arc::new(SqliteSession::open("telegram_session.db").await?);
     let pool = SenderPool::new(session, api_id);
@@ -98,12 +106,43 @@ async fn main() -> Result<(), Box<dyn Error>>{
                let chat_name = message.peer().and_then(|p| p.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
                let sender_name = message.sender().and_then(|s| s.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
                println!("[{}] {}: {}", chat_name, sender_name, message.text());
+
+                if let Some(media) = message.media() {
+                    let peer_id = message.peer_id();
+                    let msg_id = message.id();
+                    
+                    let filename = format!("media_{}_{}", peer_id, msg_id);
+                    let file_path = format!("{}/{}", media_dir, filename);
+
+                    println!("Media detected in message {} from chat {}. Starting download...", msg_id, chat_name);
+
+                    let client_clone = client.clone();
+                    let file_path_clone = file_path.clone();
+
+                    tokio::spawn(async move {
+                        println!("DEBUG: Task spawned for message {} in chat {}", msg_id, chat_name);
+                        let download_future = client_clone.download_media(&media, &file_path_clone);
+                        
+                        match tokio::time::timeout(std::time::Duration::from_secs(300), download_future).await {
+                            Ok(result) => {
+                                match result {
+                                    Ok(_) => println!("SUCCESS: Saved media for message {} to {}", msg_id, file_path_clone),
+                                    Err(e) => println!("ERROR: Download failed for message {}: {:?}", msg_id, e),
+                                }
+                            }
+                            Err(_) => {
+                                println!("TIMEOUT: Download for message {} timed out after 300s", msg_id);
+                            }
+                        }
+                    });
+                }
            }
-       }
+        }
     }
 
-
-    let _ = network_handle.await;
+    if let Err(e) = network_handle.await {
+        eprintln!("Network runner task joined with error: {:?}", e);
+    }
     client.disconnect();
 
     Ok(())
