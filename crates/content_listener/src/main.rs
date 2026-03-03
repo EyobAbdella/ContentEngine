@@ -1,14 +1,17 @@
 use grammers_client::{Client, SenderPool};
+use grammers_session::types::{PeerId, PeerRef};
 use grammers_client::update::Update;
+// use grammers_client::message::InputMessage;
 use grammers_client::client::UpdatesConfiguration;
 use grammers_session::storages::SqliteSession;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::io::{self, Write};
 use std::sync::Arc;
 use dotenv::dotenv;
 use std::env;
 use tokio::fs::create_dir_all;
+use tokio::fs;
 
 
 
@@ -20,6 +23,7 @@ async fn main() -> Result<(), Box<dyn Error>>{
     create_dir_all(media_dir).await?;
     dotenv().ok();
 
+    let channel_manager_bot_username: &str = &env::var("CHANNEL_MANAGER_BOT_USERNAME").expect("channel manager bot username not set in .env");
     let api_id: i32 = env::var("TELEGRAM_API_ID").expect("telegram api_id not set in .env")
         .parse()
         .expect("telegram api_id must be number");
@@ -76,16 +80,42 @@ async fn main() -> Result<(), Box<dyn Error>>{
         }
     }
 
+
+    let bot = client
+        .resolve_username(channel_manager_bot_username)
+        .await?
+        .expect("bot not found");
+        
+    let bot_peer: PeerRef = bot.to_ref().await.expect("could not get bot peer ref");
+    println!("Bot resolve: {:?}", bot_peer);
+
+    let channels_json = fs::read_to_string("channels.json").await?;
+    let channel_map: HashMap<String, Vec<String>> = serde_json::from_str(&channels_json)?;
+
+    let mut reverse_map: HashMap<String, String> = HashMap::new();
+
+    for (key, values) in &channel_map{
+        for value in values{
+            reverse_map.insert(value.clone(), key.clone());
+        }
+    }
+
     println!("resolving target channels...");
-    let target_usernames = vec!["@Arsenal_London", "@Arsenalc", "@LinuxEy0"];
+
+
+    let target_usernames: HashSet<String> = channel_map.values().flatten().cloned().collect();
     let mut target_ids = HashSet::new();
+    let mut peer_to_username: HashMap<PeerId, String> = HashMap::new();
+
     
     for username in &target_usernames {
         let clean_username = username.trim_start_matches('@');
+
         match client.resolve_username(clean_username).await {
             Ok(Some(peer)) => {
                 println!("resolved {} to {:?}", username, peer.id());
                 target_ids.insert(peer.id());
+                peer_to_username.insert(peer.id(), username.clone());
             }
             Ok(None) => println!("could not find channel: {}", username),
             Err(e) => println!("error resolving {}: {}", username, e),
@@ -103,39 +133,64 @@ async fn main() -> Result<(), Box<dyn Error>>{
        if let Update::NewMessage(message) = update {
            let peer_id = message.peer_id();
            if target_ids.contains(&peer_id) {
-               let chat_name = message.peer().and_then(|p| p.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
-               let sender_name = message.sender().and_then(|s| s.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
-               println!("[{}] {}: {}", chat_name, sender_name, message.text());
+
+                let username = match peer_to_username.get(&peer_id){
+                    Some(u) => u,
+                    None => continue
+                };
+
+                let parent_channel = match reverse_map.get(username){
+                    Some(k) => k,
+                    None => continue
+                };
+
+                let text = message.text().to_string();
+                let mut media_url: Option<String> = None;
+
+
+                // let chat_name = message.peer().and_then(|p| p.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
+                // let sender_name = message.sender().and_then(|s| s.name().map(|n| n.to_string())).unwrap_or_else(|| "Unknown".to_string());
+                // println!("[{}] {}: {}", chat_name, sender_name, message.text());
 
                 if let Some(media) = message.media() {
-                    let peer_id = message.peer_id();
+                    // let peer_id = message.peer_id();
                     let msg_id = message.id();
                     
                     let filename = format!("media_{}_{}", peer_id, msg_id);
                     let file_path = format!("{}/{}", media_dir, filename);
 
-                    println!("Media detected in message {} from chat {}. Starting download...", msg_id, chat_name);
+                    // println!("Media detected in message {} from chat {}. Starting download...", msg_id, chat_name);
 
-                    let client_clone = client.clone();
-                    let file_path_clone = file_path.clone();
+                    // let client_clone = client.clone();
+                    // let file_path_clone = file_path.clone();
 
-                    tokio::spawn(async move {
-                        println!("DEBUG: Task spawned for message {} in chat {}", msg_id, chat_name);
-                        let download_future = client_clone.download_media(&media, &file_path_clone);
-                        
-                        match tokio::time::timeout(std::time::Duration::from_secs(300), download_future).await {
-                            Ok(result) => {
-                                match result {
-                                    Ok(_) => println!("SUCCESS: Saved media for message {} to {}", msg_id, file_path_clone),
-                                    Err(e) => println!("ERROR: Download failed for message {}: {:?}", msg_id, e),
-                                }
-                            }
-                            Err(_) => {
-                                println!("TIMEOUT: Download for message {} timed out after 300s", msg_id);
-                            }
-                        }
-                    });
+                    // tokio::spawn(async move {
+                    //     let _ = client_clone.download_media(&media, &file_path_clone).await;
+                    // });
+
+                    client.download_media(&media, &file_path).await?;
+
+                    media_url = Some(file_path);
+
                 }
+                let output = serde_json::json!({
+                    "channel": parent_channel,
+                    "text": if text.is_empty() {None} else {Some(text)},
+                    "media_url": media_url
+                });
+                let text_message = serde_json::to_string_pretty(&output)?;
+                println!("{text_message}");
+
+                client.send_message(bot_peer, &text_message).await?;
+
+
+                // if let Some(path) = media_url{
+                //     let uploaded = client.upload_file(&path).await?;
+                //     client.send_message(bot_peer, InputMessage::new().text(&text_message).document(uploaded)).await?;
+                // } else {
+                //     client.send_message(bot_peer, &text_message).await?;
+                // }
+                
            }
         }
     }

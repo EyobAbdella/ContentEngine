@@ -456,6 +456,8 @@ dependencies = [
  "dotenv",
  "grammers-client",
  "grammers-session",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
