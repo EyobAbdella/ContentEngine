@@ -3,6 +3,7 @@ use grammers_session::types::{PeerId, PeerRef};
 use grammers_client::update::Update;
 // use grammers_client::message::InputMessage;
 use grammers_client::client::UpdatesConfiguration;
+use grammers_client::media::Media;
 use grammers_session::storages::SqliteSession;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -155,8 +156,16 @@ async fn main() -> Result<(), Box<dyn Error>>{
                 if let Some(media) = message.media() {
                     // let peer_id = message.peer_id();
                     let msg_id = message.id();
-                    
-                    let filename = format!("media_{}_{}", peer_id, msg_id);
+                    let extension = match &media {
+                        Media::Document(doc) => doc
+                            .mime_type()
+                            .and_then(mime_guess::get_mime_extensions_str)
+                            .and_then(|exts| exts.first().copied())
+                            .unwrap_or("bin"),
+                        Media::Photo(_) => "jpg",
+                        _ => "bin",
+                    }; 
+                    let filename = format!("media_{}_{}.{}", peer_id, msg_id, extension);
                     let file_path = format!("{}/{}", media_dir, filename);
 
                     // println!("Media detected in message {} from chat {}. Starting download...", msg_id, chat_name);
@@ -181,9 +190,10 @@ async fn main() -> Result<(), Box<dyn Error>>{
                 let text_message = serde_json::to_string_pretty(&output)?;
                 println!("{text_message}");
 
-                client.send_message(bot_peer, &text_message).await?;
-
-
+                match client.send_message(bot_peer, &text_message).await {
+                    Ok(_) => println!("message sent to the bot successfully"),
+                    Err(e) => eprintln!("failed to send message: {:?}", e)
+                }
                 // if let Some(path) = media_url{
                 //     let uploaded = client.upload_file(&path).await?;
                 //     client.send_message(bot_peer, InputMessage::new().text(&text_message).document(uploaded)).await?;

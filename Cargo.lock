@@ -32,6 +32,7 @@ dependencies = [
 name = "ai_engine"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "dotenv",
  "reqwest 0.13.2",
  "serde",
@@ -456,6 +457,7 @@ dependencies = [
  "dotenv",
  "grammers-client",
  "grammers-session",
+ "mime_guess",
  "serde",
  "serde_json",
  "tokio",
@@ -3207,11 +3209,13 @@ checksum = "20f34339676cdcab560c9a82300c4c2581f68b9369aedf0fae86f2ff9565ff3e"
 name = "telegram-bot"
 version = "0.1.0"
 dependencies = [
+ "ai_engine",
  "dotenvy",
  "emulator",
  "regex",
  "reqwest 0.11.27",
  "serde_json",
+ "shared",
  "teloxide",
  "tokio",
 ]
