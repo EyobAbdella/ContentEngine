@@ -1,5 +1,5 @@
  use teloxide::prelude::*;
-use teloxide::types::{InputFile, ChatId, ParseMode};
+use teloxide::types::{InputFile, ChatId, ParseMode, Recipient};
 use teloxide::utils::command::BotCommands;
 use serde_json::Value;
 use dotenvy::dotenv;
@@ -18,6 +18,101 @@ enum Command{
     Post,
 }
 
+async fn send_media_message(
+    bot: &Bot,
+    chat_id: Recipient,
+    text: &str,
+    media_url: &str,
+    parse_mode: Option<ParseMode>,
+) -> ResponseResult<Message> {
+    if !media_url.is_empty() {
+        let ext = Path::new(media_url)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_lowercase();
+        match ext.as_str() {
+            "jpg" | "jpeg" | "png" => {
+                let mut request = bot.send_photo(chat_id, InputFile::file(media_url)).caption(text);
+                if let Some(pm) = parse_mode { request = request.parse_mode(pm); }
+                request.await
+            }
+            "mp4" => {
+                let mut request = bot.send_video(chat_id, InputFile::file(media_url)).caption(text);
+                if let Some(pm) = parse_mode { request = request.parse_mode(pm); }
+                request.await
+            }
+            _ => {
+                let mut request = bot.send_message(chat_id, text);
+                if let Some(pm) = parse_mode { request = request.parse_mode(pm); }
+                request.await
+            }
+        }
+    } else {
+        let mut request = bot.send_message(chat_id, text);
+        if let Some(pm) = parse_mode { request = request.parse_mode(pm); }
+        request.await
+    }
+}
+
+async fn send_preview(
+    bot: &Bot,
+    chat_id: ChatId,
+    before_text: &str,
+    after_text: &str,
+    media_url: &str,
+    channel: &str,
+    cache: &Arc<Mutex<HashMap<i32, (String, String, String)>>>,
+    separator: &str,
+) -> ResponseResult<()> {
+    let _ = bot.send_message(chat_id, separator).await?;
+
+    if !media_url.is_empty() {
+        bot.send_message(chat_id, "=============Before AI edit===========").await?;
+    } else {
+        bot.send_message(chat_id, "==========Before AI edit ================").await?;
+    }
+
+    let before_html = format!("<pre>{}</pre>", teloxide::utils::html::escape(before_text));
+    let sent_message = send_media_message(
+        bot,
+        chat_id.into(),
+        &before_html,
+        media_url,
+        Some(ParseMode::Html),
+    ).await?;
+
+    bot.send_message(chat_id, "=============After AI edit =======").await?;
+
+    let after_trimmed = after_text.trim();
+    if after_trimmed.is_empty() {
+        bot.send_message(chat_id, "⚠️ The AI returned an empty response. Please try a different prompt.").await?;
+        return Ok(());
+    }
+
+    let after_html = format!("<pre>{}</pre>", teloxide::utils::html::escape(after_trimmed));
+    let msg2_res = bot.send_message(chat_id, &after_html)
+        .reply_to_message_id(sent_message.id)
+        .parse_mode(ParseMode::Html)
+        .await;
+
+    let msg2 = match msg2_res {
+        Ok(m) => m,
+        Err(_) => {
+            bot.send_message(chat_id, after_trimmed)
+                .reply_to_message_id(sent_message.id)
+                .await?
+        }
+    };
+
+    let mut cache = cache.lock().await;
+    cache.insert(sent_message.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string()));
+    cache.insert(msg2.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string()));
+
+    let _ = bot.send_message(chat_id, separator).await?;
+    Ok(())
+}
+
 pub async fn run() {
     dotenv().ok();
     let bot = Bot::new(env::var("TELOXIDE_CHANNEL_MANAGER_TOKEN").unwrap());
@@ -30,7 +125,7 @@ pub async fn run() {
     let content_listener_username = Arc::new(env::var("CONTENT_LISTENER_USERNAME").unwrap());
     let channel_manager_username = Arc::new(env::var("CHANNEL_MANAGER_USERNAME").unwrap());
     
-    let orig_post_cache: Arc<Mutex<HashMap<i32, (String, String)>>> = Arc::new(Mutex::new(HashMap::new()));
+    let orig_post_cache: Arc<Mutex<HashMap<i32, (String, String, String)>>> = Arc::new(Mutex::new(HashMap::new()));
 
     teloxide::repl(bot, move |bot: Bot, msg: Message| {
                 let content_listener_username = Arc::clone(&content_listener_username);
@@ -62,53 +157,18 @@ pub async fn run() {
                                 }
                             };
 
-                            let _ = bot.send_message(channel_manager_chat_id, &separator).await?;
-                            if !media_url.is_empty() {
-                                let ext = Path::new(&media_url).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-                                bot.send_message(channel_manager_chat_id, "=============Before AI edit===========").await?;
-                                let sent_message = match ext.as_str(){
-                                        "jpg" | "jpeg" | "png" => {
-                                            bot.send_photo(
-                                                channel_manager_chat_id, InputFile::file(&media_url),
-                                            ).caption(format!("``` \n {text_content} \n```")) .parse_mode(ParseMode::MarkdownV2) .await?
-                                        }
-
-                                       "mp4" => {
-                                            bot.send_video(
-                                                channel_manager_chat_id, InputFile::file(&media_url),
-                                            )
-                                            .caption(format!("``` \n {text_content} \n```")) .parse_mode(ParseMode::MarkdownV2) .await?
-                                        } 
-
-
-
-                                        _ => {
-                                            bot.send_message(
-                                            channel_manager_chat_id, format!("``` \n {text_content} \n```")
-                                        ).parse_mode(ParseMode::MarkdownV2) .await?
-                                    }
-                                };
-                                bot.send_message(channel_manager_chat_id, "=============After AI edit =======").await?;
-                                let msg2 = bot.send_message(
-                                    channel_manager_chat_id,
-                                    format!("``` \n {ai_response} \n```"),
-                                ) .reply_to_message_id(sent_message.id) .parse_mode(ParseMode::MarkdownV2) .await?;
-
-                                orig_post_cache.lock().await.insert(sent_message.id.0, (text_content.clone(), channel.clone()));
-                                orig_post_cache.lock().await.insert(msg2.id.0, (text_content.clone(), channel.clone()));
-
-                            } else {
-                                bot.send_message(channel_manager_chat_id, "==========Before AI edit ================").await?;
-                                let sent_message_without_media = bot.send_message(channel_manager_chat_id, format!("``` \n {} \n```", text_content.clone())).parse_mode(ParseMode::MarkdownV2).await?;
-                                bot.send_message(channel_manager_chat_id, "============After AI edit =======").await?;
-                                let msg2 = bot.send_message(channel_manager_chat_id, format!("``` \n {} \n```", ai_response)).reply_to_message_id(sent_message_without_media.id).parse_mode(ParseMode::MarkdownV2) .await?;
-                                
-                                orig_post_cache.lock().await.insert(sent_message_without_media.id.0, (text_content.clone(), channel.clone()));
-                                orig_post_cache.lock().await.insert(msg2.id.0, (text_content.clone(), channel.clone()));
-                                    
+                            if let Err(e) = send_preview(
+                                &bot,
+                                channel_manager_chat_id,
+                                &text_content,
+                                &ai_response,
+                                &media_url,
+                                &channel,
+                                &orig_post_cache,
+                                &separator,
+                            ).await {
+                                let _ = bot.send_message(channel_manager_chat_id, format!("❌ Listener Preview Error: {e}")).await;
                             }
-
-                            let _ = bot.send_message(channel_manager_chat_id, &separator).await?;
                         }
                     }
 
@@ -119,55 +179,91 @@ pub async fn run() {
                                     Command::Edit(prompt) => {
                                         if let Some(reply) = msg.reply_to_message() {
                                             let after_edit_text = reply.text().or(reply.caption()).unwrap_or("");
-                                            let cache = orig_post_cache.lock().await;
-                                            let before_edit_text = cache.get(&reply.id.0).map_or("", |(v, _)| v.as_str());
-                                            
-                                            bot.send_message(
+                                            let (before_edit_text, channel, media_url) = {
+                                                let cache = orig_post_cache.lock().await;
+                                                cache.get(&reply.id.0).cloned().unwrap_or(("".to_string(), "".to_string(), "".to_string()))
+                                            };
+
+                                            if before_edit_text.is_empty() {
+                                                 let _ = bot.send_message(channel_manager_chat_id, "❌ Could not find the original context for this message.").await;
+                                                 return Ok(());
+                                            }
+
+
+                                            let refinement_input = format!(
+                                                "Before: {}\nAfter: {}",
+                                                before_edit_text, after_edit_text
+                                            );
+
+                                            let ai_request = AiRequest::new(&prompt, &refinement_input);
+                                            let ai_response = match ai_request.geminie().await {
+                                                Ok(res) => res,
+                                                Err(e) => {
+                                                    bot.send_message(channel_manager_chat_id, format!("{e}")).await?;
+                                                    return Ok(());
+                                                }
+                                            };
+
+                                            if let Err(e) = send_preview(
+                                                &bot,
                                                 channel_manager_chat_id,
-                                                format!("\n Before: {before_edit_text}\n  After: \n {after_edit_text}\n Prompt: {prompt}"),
-                                            )
-                                            .await?;
+                                                &before_edit_text,
+                                                &ai_response,
+                                                &media_url,
+                                                &channel,
+                                                &orig_post_cache,
+                                                &separator,
+                                            ).await {
+                                                let _ = bot.send_message(channel_manager_chat_id, format!("❌ Edit Preview Error: {e}")).await;
+                                            }
                                         }
                                         return Ok(());
                                     },
                                     Command::Post => {
                                         if let Some(reply) = msg.reply_to_message() {
-                                            if let Some(text) = reply.text() {
-                                                let cache = orig_post_cache.lock().await;
-                                                if let Some((_, orig_channel)) = cache.get(&reply.id.0) {
-                                                    if orig_channel.is_empty() {
-                                                        let _ = bot.send_message(
-                                                            channel_manager_chat_id,
-                                                            "❌ Error: The channel name was empty in the original system request.",
-                                                        ).await;
-                                                    } else {
-                                                        let target_channel = if orig_channel.starts_with('@') {
-                                                            orig_channel.clone()
-                                                        } else {
-                                                            format!("@{}", orig_channel)
-                                                        };
-                                                        
-                                                        match bot.send_message(target_channel.clone(), text).await {
-                                                            Ok(_) => {
-                                                                let _ = bot.send_message(
-                                                                    channel_manager_chat_id,
-                                                                    format!("✅ Successfully posted result to {target_channel}"),
-                                                                ).await;
-                                                            },
-                                                            Err(e) => {
-                                                                let _ = bot.send_message(
-                                                                    channel_manager_chat_id,
-                                                                    format!("❌ Failed to post result to {target_channel}: {e}"),
-                                                                ).await;
-                                                            }
-                                                        }
-                                                    }
-                                                } else {
+                                            let text = reply.text().or(reply.caption()).unwrap_or("");
+                                            let cache = orig_post_cache.lock().await;
+                                            if let Some((_, orig_channel, orig_media_url)) = cache.get(&reply.id.0) {
+                                                if orig_channel.is_empty() {
                                                     let _ = bot.send_message(
                                                         channel_manager_chat_id,
-                                                        "❌ Could not find the original channel for this message in cache.",
+                                                        "❌ Error: The channel name was empty in the original system request.",
                                                     ).await;
+                                                } else {
+                                                    let target_channel = if orig_channel.starts_with('@') {
+                                                        orig_channel.clone()
+                                                    } else {
+                                                        format!("@{}", orig_channel)
+                                                    };
+                                                    
+                                                    let send_result = send_media_message(
+                                                        &bot,
+                                                        target_channel.clone().into(),
+                                                        text,
+                                                        orig_media_url,
+                                                        None,
+                                                    ).await;
+
+                                                    match send_result {
+                                                        Ok(_) => {
+                                                            let _ = bot.send_message(
+                                                                channel_manager_chat_id,
+                                                                format!("✅ Successfully posted result to {target_channel}"),
+                                                            ).await;
+                                                        },
+                                                        Err(e) => {
+                                                            let _ = bot.send_message(
+                                                                channel_manager_chat_id,
+                                                                format!("❌ Failed to post result to {target_channel}: {e}"),
+                                                            ).await;
+                                                        }
+                                                    }
                                                 }
+                                            } else {
+                                                let _ = bot.send_message(
+                                                    channel_manager_chat_id,
+                                                    "❌ Could not find the original channel for this message in cache.",
+                                                ).await;
                                             }
                                         }
                                         return Ok(());
