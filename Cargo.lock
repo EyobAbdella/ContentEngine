@@ -126,6 +126,7 @@ dependencies = [
  "emulator",
  "grammers-client",
  "grammers-session",
+ "grammers-tl-types",
  "rand 0.8.5",
  "serde",
  "serde_json",
