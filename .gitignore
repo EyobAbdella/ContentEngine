@@ -1,8 +1,9 @@
 /target
 .env
-telegram_session.db
+*.db
 note.md
 **/videos/*
 **/images/*
 **/media/*
 channels.json
+scraped_members.json
