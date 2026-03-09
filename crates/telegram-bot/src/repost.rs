@@ -35,6 +35,7 @@ pub async fn run(){
 
             async move {
 
+                bot.send_message(msg.chat.id, "start processing").await?;
                 let reel_url = match msg.text(){
                     Some(url) => url,
                     None => {
@@ -98,8 +99,8 @@ pub async fn run(){
 
 
                 emu_action!(bot, msg.chat.id, emu.delete_file_from_emulator(&remote_path).await, "Failed deleting video from emulator but the video posted successfully");
-                                        
 
+                bot.send_message(msg.chat.id, "reel posted successfully").await?;
                 Ok(())
             }
         }
