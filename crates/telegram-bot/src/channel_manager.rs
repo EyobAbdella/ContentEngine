@@ -62,7 +62,8 @@ async fn send_preview(
     after_text: &str,
     media_url: &str,
     channel: &str,
-    cache: &Arc<Mutex<HashMap<i32, (String, String, String)>>>,
+    group_ids: &[i64],
+    cache: &Arc<Mutex<HashMap<i32, (String, String, String, Vec<i64>)>>>,
     separator: &str,
 ) -> ResponseResult<()> {
     let _ = bot.send_message(chat_id, separator).await?;
@@ -106,8 +107,8 @@ async fn send_preview(
     };
 
     let mut cache = cache.lock().await;
-    cache.insert(sent_message.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string()));
-    cache.insert(msg2.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string()));
+    cache.insert(sent_message.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string(), group_ids.to_vec()));
+    cache.insert(msg2.id.0, (before_text.to_string(), channel.to_string(), media_url.to_string(), group_ids.to_vec()));
 
     let _ = bot.send_message(chat_id, separator).await?;
     Ok(())
@@ -125,7 +126,7 @@ pub async fn run() {
     let content_listener_username = Arc::new(env::var("CONTENT_LISTENER_USERNAME").unwrap());
     let channel_manager_username = Arc::new(env::var("CHANNEL_MANAGER_USERNAME").unwrap());
     
-    let orig_post_cache: Arc<Mutex<HashMap<i32, (String, String, String)>>> = Arc::new(Mutex::new(HashMap::new()));
+    let orig_post_cache: Arc<Mutex<HashMap<i32, (String, String, String, Vec<i64>)>>> = Arc::new(Mutex::new(HashMap::new()));
 
     teloxide::repl(bot, move |bot: Bot, msg: Message| {
                 let content_listener_username = Arc::clone(&content_listener_username);
@@ -134,6 +135,7 @@ pub async fn run() {
                 let mut channel = String::new();
                 let mut media_url = String::new();
                 let mut text_content = String::new();
+                let mut group_ids: Vec<i64> = Vec::new();
                 let separator = "✅".repeat(10);
                 async move {
                     if msg.from().and_then(|u| u.username.as_deref()) == Some(&content_listener_username){
@@ -144,6 +146,10 @@ pub async fn run() {
                                     channel = map.get("channel").and_then(|v| v.as_str()).unwrap_or("").to_string();
                                     media_url = map.get("media_url").and_then(|v| v.as_str()).unwrap_or("").to_string();
                                     text_content = map.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                                    group_ids = map.get("group_to_forward_id")
+                                        .and_then(|v| v.as_array())
+                                        .map(|arr| arr.iter().filter_map(|id| id.as_i64()).collect())
+                                        .unwrap_or_default();
                                 }
                             }
 
@@ -164,6 +170,7 @@ pub async fn run() {
                                 &ai_response,
                                 &media_url,
                                 &channel,
+                                &group_ids,
                                 &orig_post_cache,
                                 &separator,
                             ).await {
@@ -179,9 +186,9 @@ pub async fn run() {
                                     Command::Edit(prompt) => {
                                         if let Some(reply) = msg.reply_to_message() {
                                             let after_edit_text = reply.text().or(reply.caption()).unwrap_or("");
-                                            let (before_edit_text, channel, media_url) = {
+                                            let (before_edit_text, channel, media_url, group_ids) = {
                                                 let cache = orig_post_cache.lock().await;
-                                                cache.get(&reply.id.0).cloned().unwrap_or(("".to_string(), "".to_string(), "".to_string()))
+                                                cache.get(&reply.id.0).cloned().unwrap_or(("".to_string(), "".to_string(), "".to_string(), Vec::new()))
                                             };
 
                                             if before_edit_text.is_empty() {
@@ -211,6 +218,7 @@ pub async fn run() {
                                                 &ai_response,
                                                 &media_url,
                                                 &channel,
+                                                &group_ids,
                                                 &orig_post_cache,
                                                 &separator,
                                             ).await {
@@ -223,7 +231,7 @@ pub async fn run() {
                                         if let Some(reply) = msg.reply_to_message() {
                                             let text = reply.text().or(reply.caption()).unwrap_or("");
                                             let cache = orig_post_cache.lock().await;
-                                            if let Some((_, orig_channel, orig_media_url)) = cache.get(&reply.id.0) {
+                                            if let Some((_, orig_channel, orig_media_url, orig_group_ids)) = cache.get(&reply.id.0) {
                                                 if orig_channel.is_empty() {
                                                     let _ = bot.send_message(
                                                         channel_manager_chat_id,
@@ -250,6 +258,33 @@ pub async fn run() {
                                                                 channel_manager_chat_id,
                                                                 format!("✅ Successfully posted result to {target_channel}"),
                                                             ).await;
+
+                                                            // Forward to groups
+                                                            for group_id in orig_group_ids {
+                                                                let group_chat_id: Recipient = ChatId(*group_id).into();
+                                                                let forward_result = send_media_message(
+                                                                    &bot,
+                                                                    group_chat_id,
+                                                                    text,
+                                                                    orig_media_url,
+                                                                    None,
+                                                                ).await;
+
+                                                                match forward_result {
+                                                                    Ok(_) => {
+                                                                        let _ = bot.send_message(
+                                                                            channel_manager_chat_id,
+                                                                            format!("📤 Forwarded to group {group_id}"),
+                                                                        ).await;
+                                                                    },
+                                                                    Err(e) => {
+                                                                        let _ = bot.send_message(
+                                                                            channel_manager_chat_id,
+                                                                            format!("❌ Failed to forward to group {group_id}: {e}"),
+                                                                        ).await;
+                                                                    }
+                                                                }
+                                                            }
                                                         },
                                                         Err(e) => {
                                                             let _ = bot.send_message(

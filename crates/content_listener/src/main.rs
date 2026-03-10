@@ -91,20 +91,28 @@ async fn main() -> Result<(), Box<dyn Error>>{
     println!("Bot resolve: {:?}", bot_peer);
 
     let channels_json = fs::read_to_string("channels.json").await?;
-    let channel_map: HashMap<String, Vec<String>> = serde_json::from_str(&channels_json)?;
+    let channel_map: HashMap<String, serde_json::Value> = serde_json::from_str(&channels_json)?;
 
-    let mut reverse_map: HashMap<String, String> = HashMap::new();
+    // reverse_map: listened channel username -> (parent channel, group_to_forward_id list)
+    let mut reverse_map: HashMap<String, (String, Vec<i64>)> = HashMap::new();
 
-    for (key, values) in &channel_map{
-        for value in values{
-            reverse_map.insert(value.clone(), key.clone());
+    for (key, config) in &channel_map {
+        let channels_listen: Vec<String> = config.get("channels_listen")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+        let group_ids: Vec<i64> = config.get("group_to_forward_id")
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+            .unwrap_or_default();
+
+        for listen_ch in channels_listen {
+            reverse_map.insert(listen_ch, (key.clone(), group_ids.clone()));
         }
     }
 
     println!("resolving target channels...");
 
 
-    let target_usernames: HashSet<String> = channel_map.values().flatten().cloned().collect();
+    let target_usernames: HashSet<String> = reverse_map.keys().cloned().collect();
     let mut target_ids = HashSet::new();
     let mut peer_to_username: HashMap<PeerId, String> = HashMap::new();
 
@@ -140,8 +148,8 @@ async fn main() -> Result<(), Box<dyn Error>>{
                     None => continue
                 };
 
-                let parent_channel = match reverse_map.get(username){
-                    Some(k) => k,
+                let (parent_channel, group_ids) = match reverse_map.get(username){
+                    Some(entry) => entry,
                     None => continue
                 };
 
@@ -185,7 +193,8 @@ async fn main() -> Result<(), Box<dyn Error>>{
                 let output = serde_json::json!({
                     "channel": parent_channel,
                     "text": if text.is_empty() {None} else {Some(text)},
-                    "media_url": media_url
+                    "media_url": media_url,
+                    "group_to_forward_id": group_ids
                 });
                 let text_message = serde_json::to_string_pretty(&output)?;
                 println!("{text_message}");
