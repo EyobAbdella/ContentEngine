@@ -18,7 +18,7 @@ pub async fn run(){
     let reel_downloader = Arc::new(ReelDownloader::new());
     let emulator = Arc::new(Mutex::new(
             Emulator::new(
-               "192.168.8.105:5555",
+               "192.168.8.121:36699",
                "http://localhost:4723",
                "com.instagram.android",
                ".activity.MainTabActivity"
