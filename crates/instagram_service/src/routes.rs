@@ -14,6 +14,7 @@ use crate::token_store;
 /// Shared application state
 pub struct AppState {
     pub config: InstagramConfig,
+    pub token_store: crate::token_store::TokenStore,
 }
 
 // ─── Request / Response Types ─────────────────────────────────
@@ -24,6 +25,11 @@ pub struct OAuthCallbackParams {
     pub error: Option<String>,
     pub error_reason: Option<String>,
     pub error_description: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AuthStatusParams {
+    pub ig_user_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -38,6 +44,8 @@ pub struct AuthStatusResponse {
 pub struct PublishReelRequest {
     /// Publicly accessible URL to the video file (MP4/MOV)
     pub video_url: String,
+    /// Which user to post as (default: first user found)
+    pub ig_user_id: Option<String>,
     /// Caption for the reel (optional)
     pub caption: Option<String>,
     /// Whether to also share the reel to the main feed (default: true)
@@ -54,6 +62,7 @@ pub struct PublishReelResponse {
 #[derive(Debug, Deserialize)]
 pub struct ContainerStatusParams {
     pub container_id: String,
+    pub ig_user_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -110,7 +119,7 @@ pub async fn auth_callback(
         }
     };
 
-    match oauth::exchange_code_for_token(code, &state.config).await {
+    match oauth::exchange_code_for_token(code, &state.config, &state.token_store).await {
         Ok(token) => Json(serde_json::json!({
             "success": true,
             "ig_username": token.ig_username,
@@ -129,9 +138,18 @@ pub async fn auth_callback(
 
 /// GET /auth/instagram/status
 ///
-/// Check if there's a valid stored token.
-pub async fn auth_status() -> Json<AuthStatusResponse> {
-    match token_store::load_token() {
+/// Check if there's a valid stored token. Can optionally specify `?ig_user_id=123`.
+pub async fn auth_status(
+    State(state): State<Arc<AppState>>,
+    Query(params): Query<AuthStatusParams>,
+) -> Json<AuthStatusResponse> {
+    let token_res = if let Some(id) = params.ig_user_id {
+        state.token_store.get_token(&id).await.unwrap_or(None)
+    } else {
+        state.token_store.get_default_token().await.unwrap_or(None)
+    };
+
+    match token_res {
         Some(token) => {
             let valid = token_store::is_token_valid(&token);
             Json(AuthStatusResponse {
@@ -168,10 +186,17 @@ pub async fn auth_status() -> Json<AuthStatusResponse> {
 /// 2. Processed (this can take 30s - 5min depending on file size)
 /// 3. Published as a Reel
 pub async fn publish_reel(
+    State(state): State<Arc<AppState>>,
     Json(payload): Json<PublishReelRequest>,
 ) -> Json<PublishReelResponse> {
     // Load stored token
-    let token = match token_store::load_token() {
+    let token_res = if let Some(id) = &payload.ig_user_id {
+        state.token_store.get_token(id).await.unwrap_or(None)
+    } else {
+        state.token_store.get_default_token().await.unwrap_or(None)
+    };
+
+    let token = match token_res {
         Some(t) => t,
         None => {
             return Json(PublishReelResponse {
@@ -229,9 +254,16 @@ pub async fn publish_reel(
 /// Useful if you want to manually poll instead of waiting for the
 /// publish-reel endpoint to complete.
 pub async fn container_status(
+    State(state): State<Arc<AppState>>,
     Query(params): Query<ContainerStatusParams>,
 ) -> Json<ContainerStatusResponse> {
-    let token = match token_store::load_token() {
+    let token_res = if let Some(id) = &params.ig_user_id {
+        state.token_store.get_token(id).await.unwrap_or(None)
+    } else {
+        state.token_store.get_default_token().await.unwrap_or(None)
+    };
+
+    let token = match token_res {
         Some(t) => t,
         None => {
             return Json(ContainerStatusResponse {

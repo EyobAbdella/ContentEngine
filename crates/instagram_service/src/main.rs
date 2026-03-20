@@ -10,6 +10,7 @@ mod token_store;
 
 use config::InstagramConfig;
 use routes::AppState;
+use std::path::Path;
 
 #[tokio::main]
 async fn main() {
@@ -27,7 +28,19 @@ async fn main() {
     tracing::info!("Instagram App ID: {}", config.app_id);
     tracing::info!("Redirect URI: {}", config.redirect_uri);
 
-    let state = Arc::new(AppState { config });
+    // Database setup
+    let db_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite://instagram_users.db".to_string());
+    if db_url.starts_with("sqlite://") {
+        let path = &db_url[9..];
+        if !Path::new(path).exists() {
+            tracing::info!("Creating fresh SQLite database at {}", path);
+            std::fs::File::create(path).expect("Failed to create SQLite file");
+        }
+    }
+    tracing::info!("Connecting to SQLite database at {}", db_url);
+    let token_store = token_store::TokenStore::new(&db_url).await.expect("Failed to initialize database");
+
+    let state = Arc::new(AppState { config, token_store });
 
     // CORS layer — allows any origin for development
     let cors = CorsLayer::new()

@@ -1,5 +1,5 @@
 use crate::config::InstagramConfig;
-use crate::token_store::{StoredToken, save_token};
+use crate::token_store::StoredToken;
 use serde::Deserialize;
 
 #[derive(Debug, Deserialize)]
@@ -28,6 +28,7 @@ struct IgMeResponse {
 pub async fn exchange_code_for_token(
     code: &str,
     config: &InstagramConfig,
+    token_store: &crate::token_store::TokenStore,
 ) -> Result<StoredToken, String> {
     let client = reqwest::Client::new();
 
@@ -122,7 +123,10 @@ pub async fn exchange_code_for_token(
         expires_in: long_lived.expires_in.unwrap_or(5_184_000), // 60 days default
     };
 
-    save_token(&stored)?;
+    token_store.save_token(&stored)
+        .await
+        .map_err(|e| format!("Failed to save token to database: {e}"))?;
+
     tracing::info!(
         "Successfully authenticated Instagram account ID: {}",
         stored.ig_user_id
