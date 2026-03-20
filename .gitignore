@@ -7,3 +7,5 @@ note.md
 **/media/*
 channels.json
 scraped_members.json
+instagram_tokens.json
+.claude/

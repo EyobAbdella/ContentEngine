@@ -26,24 +26,12 @@ impl InstagramConfig {
         }
     }
 
-    /// Build the Facebook OAuth authorization URL.
-    /// Uses Facebook Login (not Instagram Basic Display) because we need
-    /// instagram_content_publish permission which requires the Graph API.
+    /// Build the exact Instagram Direct OAuth authorization URL.
     pub fn oauth_url(&self) -> String {
-        let scopes = [
-            "pages_show_list",
-            "pages_read_engagement",
-            "instagram_basic",
-            "instagram_content_publish",
-            "business_management",
-        ]
-        .join(",");
-
         format!(
-            "https://www.facebook.com/v22.0/dialog/oauth?client_id={}&redirect_uri={}&scope={}&response_type=code",
+            "https://www.instagram.com/oauth/authorize?force_reauth=true&client_id={}&redirect_uri={}&response_type=code&scope=instagram_business_basic%2Cinstagram_business_content_publish",
             self.app_id,
-            urlencoding(&self.redirect_uri),
-            scopes
+            urlencoding(&self.redirect_uri)
         )
     }
 }
