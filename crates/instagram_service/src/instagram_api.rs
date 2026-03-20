@@ -67,7 +67,7 @@ pub async fn create_reel_container(
     }
 
     let url = format!(
-        "https://graph.facebook.com/v22.0/{}/media",
+        "https://graph.instagram.com/v22.0/{}/media",
         ig_user_id
     );
 
@@ -114,7 +114,7 @@ pub async fn check_container_status(
     let client = reqwest::Client::new();
 
     let url = format!(
-        "https://graph.facebook.com/v22.0/{}?fields=status_code,status&access_token={}",
+        "https://graph.instagram.com/v22.0/{}?fields=status_code,status&access_token={}",
         container_id, access_token
     );
 
@@ -146,7 +146,7 @@ pub async fn publish_container(
     let client = reqwest::Client::new();
 
     let url = format!(
-        "https://graph.facebook.com/v22.0/{}/media_publish",
+        "https://graph.instagram.com/v22.0/{}/media_publish",
         ig_user_id
     );
 

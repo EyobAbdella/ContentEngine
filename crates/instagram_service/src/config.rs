@@ -6,6 +6,7 @@ pub struct InstagramConfig {
     pub app_id: String,
     pub app_secret: String,
     pub redirect_uri: String,
+    pub public_url: String,
 }
 
 impl InstagramConfig {
@@ -16,13 +17,22 @@ impl InstagramConfig {
     /// - INSTAGRAM_APP_SECRET  
     /// - INSTAGRAM_REDIRECT_URI
     pub fn from_env() -> Self {
+        let redirect_uri = env::var("INSTAGRAM_REDIRECT_URI")
+            .unwrap_or_else(|_| "http://localhost:3000/auth/instagram/callback".to_string());
+            
+        let public_url = env::var("PUBLIC_SERVER_URL")
+            .unwrap_or_else(|_| {
+                // Auto-extract the base URL from the redirect URI if not provided
+                redirect_uri.split("/auth/").next().unwrap_or("http://localhost:3000").to_string()
+            });
+
         Self {
             app_id: env::var("INSTAGRAM_APP_ID")
                 .expect("INSTAGRAM_APP_ID must be set"),
             app_secret: env::var("INSTAGRAM_APP_SECRET")
                 .expect("INSTAGRAM_APP_SECRET must be set"),
-            redirect_uri: env::var("INSTAGRAM_REDIRECT_URI")
-                .unwrap_or_else(|_| "http://localhost:3000/auth/instagram/callback".to_string()),
+            redirect_uri,
+            public_url,
         }
     }
 

@@ -9,3 +9,4 @@ channels.json
 scraped_members.json
 instagram_tokens.json
 .claude/
+*.mp4

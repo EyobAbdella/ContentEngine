@@ -59,6 +59,8 @@ async fn main() {
         .route("/instagram/container-status", get(routes::container_status))
         // Health check
         .route("/", get(health_check))
+        // Static file serving for uploads
+        .nest_service("/uploads", tower_http::services::ServeDir::new("./uploads"))
         .layer(cors)
         .with_state(state);
 

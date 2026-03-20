@@ -1,6 +1,6 @@
 use axum::{
     Json,
-    extract::{Query, State},
+    extract::{Query, State, Multipart},
     response::Redirect,
 };
 use serde::{Deserialize, Serialize};
@@ -170,27 +170,74 @@ pub async fn auth_status(
 
 /// POST /instagram/publish-reel
 ///
-/// Publish a video as an Instagram Reel.
+/// Publish a video as an Instagram Reel using a direct file upload.
 ///
-/// Request body:
-/// ```json
-/// {
-///     "video_url": "https://example.com/video.mp4",
-///     "caption": "Check out this reel! #content",
-///     "share_to_feed": true
-/// }
-/// ```
-///
-/// The video_url must be publicly accessible. The video will be:
-/// 1. Uploaded to Instagram's servers
-/// 2. Processed (this can take 30s - 5min depending on file size)
-/// 3. Published as a Reel
+/// Accepts `multipart/form-data`:
+/// - `video` (file): the MP4/MOV video file
+/// - `caption` (text, optional): The caption
+/// - `share_to_feed` (text, optional): "true" or "false"
+/// - `ig_user_id` (text, optional): User ID to post for
 pub async fn publish_reel(
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<PublishReelRequest>,
+    mut multipart: Multipart,
 ) -> Json<PublishReelResponse> {
+    let mut caption = None;
+    let mut share_to_feed = true;
+    let mut ig_user_id = None;
+    let mut video_filename = None;
+
+    // Ensure uploads directory exists
+    std::fs::create_dir_all("./uploads").ok();
+
+    // Parse the multipart payload
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or("").to_string();
+
+        if name == "video" {
+            let file_ext = field.file_name()
+                .and_then(|n| n.split('.').last())
+                .unwrap_or("mp4");
+            
+            let filename = format!("{}.{}", uuid::Uuid::new_v4(), file_ext);
+            let filepath = format!("./uploads/{}", filename);
+
+            if let Ok(data) = field.bytes().await {
+                if std::fs::write(&filepath, data).is_ok() {
+                    video_filename = Some(filename);
+                }
+            }
+        } else if name == "caption" {
+            if let Ok(text) = field.text().await {
+                caption = Some(text);
+            }
+        } else if name == "share_to_feed" {
+            if let Ok(text) = field.text().await {
+                share_to_feed = text.to_lowercase() == "true";
+            }
+        } else if name == "ig_user_id" {
+            if let Ok(text) = field.text().await {
+                ig_user_id = Some(text);
+            }
+        }
+    }
+
+    // Verify we successfully accepted the video
+    let filename = match video_filename {
+        Some(f) => f,
+        None => {
+            return Json(PublishReelResponse {
+                success: false,
+                media_id: None,
+                error: Some("No valid video file uploaded in the `video` field".to_string()),
+            });
+        }
+    };
+
+    let video_url = format!("{}/uploads/{}", state.config.public_url, filename);
+    tracing::info!("Saved uploaded video to local disk. Public URL mapping: {}", video_url);
+
     // Load stored token
-    let token_res = if let Some(id) = &payload.ig_user_id {
+    let token_res = if let Some(id) = &ig_user_id {
         state.token_store.get_token(id).await.unwrap_or(None)
     } else {
         state.token_store.get_default_token().await.unwrap_or(None)
@@ -220,18 +267,20 @@ pub async fn publish_reel(
         });
     }
 
-    let share_to_feed = payload.share_to_feed.unwrap_or(true);
-
     // Publish the reel (this blocks while polling for processing)
-    match instagram_api::publish_reel(
+    let publish_result = instagram_api::publish_reel(
         &token.ig_user_id,
         &token.access_token,
-        &payload.video_url,
-        payload.caption.as_deref(),
+        &video_url,
+        caption.as_deref(),
         share_to_feed,
     )
-    .await
-    {
+    .await;
+
+    // We can confidently leave the video file cached in `./uploads`, or optionally 
+    // cleanup here: std::fs::remove_file(format!("./uploads/{}", filename)).ok();
+
+    match publish_result {
         Ok(media_id) => Json(PublishReelResponse {
             success: true,
             media_id: Some(media_id),
