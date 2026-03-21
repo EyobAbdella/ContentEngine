@@ -130,6 +130,45 @@ pub async fn run(){
                     }
                 }
 
+                // ─── TikTok Upload ────────────────────────────────────
+                {
+                    let video_part = Part::bytes(buffer.clone())
+                        .file_name(filename.clone())
+                        .mime_str("video/mp4")
+                        .unwrap();
+
+                    let form = Form::new()
+                        .text("title", "#memaretime #viral #fyp")
+                        .part("video", video_part);
+
+                    let service_url = std::env::var("TIKTOK_SERVICE_URL")
+                        .unwrap_or_else(|_| "http://localhost:3002".to_string());
+
+                    bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;
+
+                    let resp = match client.post(&format!("{}/tiktok/upload", service_url))
+                        .multipart(form)
+                        .send()
+                        .await {
+                        Ok(res) => res,
+                        Err(e) => {
+                            bot.send_message(msg.chat.id, format!("Failed to contact tiktok_service: {}", e)).await?;
+                            return Ok(());
+                        }
+                    };
+
+                    let status = resp.status();
+                    if let Ok(body) = resp.text().await {
+                        if status.is_success() {
+                            bot.send_message(msg.chat.id, format!("✅ TikTok: video uploaded successfully: {}", body)).await?;
+                        } else {
+                            bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]: {}", status, body)).await?;
+                        }
+                    } else {
+                        bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]", status)).await?;
+                    }
+                }
+
                 // ─── Cleanup ──────────────────────────────────────────
                 if let Err(e) = tokio::fs::remove_file(&video_path).await {
                     bot.send_message(msg.chat.id, format!("Warning: failed to delete temp file: {}", e)).await?;
