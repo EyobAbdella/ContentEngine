@@ -17,3 +17,6 @@ serde_urlencoded = "0.7.1"
 sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio", "macros"] }
 uuid = { version = "1.22.0", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10.8"
+base64 = "0.22.1"
+rand = "0.8.5"

@@ -58,6 +58,7 @@ async fn main() {
     let tt_state = Arc::new(tiktok_service::routes::AppState {
         config: tt_config,
         token_store: tt_token_store,
+        pkce_store: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
     });
 
     // ─── Build Sub-Routers ────────────────────────────────────

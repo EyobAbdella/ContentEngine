@@ -169,17 +169,18 @@ pub async fn refresh_access_token(
         token.open_id
     );
 
-    let body = serde_json::json!({
-        "client_key": config.client_key,
-        "client_secret": config.client_secret,
-        "grant_type": "refresh_token",
-        "refresh_token": token.refresh_token,
-    });
+    let params = [
+        ("client_key", config.client_key.as_str()),
+        ("client_secret", config.client_secret.as_str()),
+        ("grant_type", "refresh_token"),
+        ("refresh_token", token.refresh_token.as_str()),
+    ];
+    let body_str = serde_urlencoded::to_string(&params).unwrap();
 
     let resp = client
         .post("https://open.tiktokapis.com/v2/oauth/token/")
-        .header("Content-Type", "application/json")
-        .json(&body)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(body_str)
         .send()
         .await
         .map_err(|e| AppError::Auth(format!("Token refresh request failed: {e}")))?;

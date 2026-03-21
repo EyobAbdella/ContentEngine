@@ -121,9 +121,9 @@ pub async fn upload_video(
         "post_info": {
             "title": title,
             "privacy_level": "SELF_ONLY",
-            "disable_comment": disable_comment,
-            "disable_duet": disable_duet,
-            "disable_stitch": disable_stitch,
+            "disable_comment": true,
+            "disable_duet": true,
+            "disable_stitch": true,
         },
         "source_info": {
             "source": "FILE_UPLOAD",

@@ -32,7 +32,11 @@ async fn main() {
     tracing::info!("Connecting to SQLite database at {}", db_url);
     let token_store = token_store::TokenStore::new(&db_url).await.expect("Failed to initialize database");
 
-    let state = Arc::new(AppState { config, token_store });
+    let state = Arc::new(AppState {
+        config,
+        token_store,
+        pkce_store: Arc::new(std::sync::Mutex::new(std::collections::HashMap::new())),
+    });
 
     let cors = CorsLayer::new().allow_origin(Any).allow_methods(Any).allow_headers(Any);
 

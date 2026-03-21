@@ -1,4 +1,7 @@
 use std::env;
+use rand::Rng;
+use sha2::Digest;
+use base64::Engine;
 
 /// Configuration for TikTok API integration.
 ///
@@ -34,21 +37,36 @@ impl TikTokConfig {
     /// - `user.info.basic`  — Basic user profile
     /// - `video.publish`    — Publish videos
     /// - `video.list`       — List user videos
-    pub fn oauth_url(&self, csrf_state: &str) -> String {
-        let scopes = "user.info.basic,video.publish,video.list";
+    pub fn oauth_url(&self, csrf_state: &str) -> (String, String) {
+        let scopes = "user.info.basic,video.upload,video.publish";
 
-        format!(
+        // Generate PKCE code_verifier (min 43 chars per spec)
+        let mut verifier_bytes: [u8; 32] = [0; 32];
+        rand::thread_rng().fill(&mut verifier_bytes);
+        let code_verifier = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(verifier_bytes);
+
+        // Generate code_challenge (SHA256 of verifier, base64 url encoded)
+        let mut hasher = sha2::Sha256::new();
+        hasher.update(code_verifier.as_bytes());
+        let code_challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(hasher.finalize());
+
+        let url = format!(
             "https://www.tiktok.com/v2/auth/authorize/?\
              client_key={}\
              &response_type=code\
              &scope={}\
              &redirect_uri={}\
-             &state={}",
+             &state={}\
+             &code_challenge={}\
+             &code_challenge_method=S256",
             urlencoding(&self.client_key),
             urlencoding(scopes),
             urlencoding(&self.redirect_uri),
             urlencoding(csrf_state),
-        )
+            urlencoding(&code_challenge),
+        );
+
+        (url, code_verifier)
     }
 }
 

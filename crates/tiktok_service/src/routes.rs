@@ -16,6 +16,7 @@ use crate::token_store;
 pub struct AppState {
     pub config: TikTokConfig,
     pub token_store: token_store::TokenStore,
+    pub pkce_store: Arc<std::sync::Mutex<std::collections::HashMap<String, String>>>,
 }
 
 // ─── Request / Response Types ─────────────────────────────────
@@ -70,7 +71,13 @@ pub async fn auth_redirect(
     State(state): State<Arc<AppState>>,
 ) -> Redirect {
     let csrf_state = uuid::Uuid::new_v4().to_string();
-    let url = state.config.oauth_url(&csrf_state);
+    let (url, verifier) = state.config.oauth_url(&csrf_state);
+    
+    // Store the verifier keyed by state
+    if let Ok(mut store) = state.pkce_store.lock() {
+        store.insert(csrf_state, verifier);
+    }
+    
     tracing::info!("Redirecting to TikTok OAuth: {}", url);
     Redirect::temporary(&url)
 }
@@ -94,7 +101,17 @@ pub async fn auth_callback(
         AppError::Validation("No authorization code received".to_string())
     })?;
 
-    let token = oauth::exchange_code_for_token(code, &state.config, &state.token_store).await?;
+    let csrf_state = params.state.as_deref().unwrap_or("");
+    let code_verifier = {
+        let mut store = state.pkce_store.lock().unwrap();
+        store.remove(csrf_state).unwrap_or_default()
+    };
+
+    if code_verifier.is_empty() {
+        return Err(AppError::Auth("Missing state or PKCE code_verifier expired".to_string()));
+    }
+
+    let token = oauth::exchange_code_for_token(code, &code_verifier, &state.config, &state.token_store).await?;
 
     Ok(Json(serde_json::json!({
         "success": true,

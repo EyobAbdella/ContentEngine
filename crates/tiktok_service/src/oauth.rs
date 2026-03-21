@@ -58,6 +58,7 @@ struct TikTokErrorResponse {
 /// 3. Store the token to the database
 pub async fn exchange_code_for_token(
     code: &str,
+    code_verifier: &str,
     config: &TikTokConfig,
     token_store: &crate::token_store::TokenStore,
 ) -> Result<StoredToken, AppError> {
@@ -66,18 +67,20 @@ pub async fn exchange_code_for_token(
     // ── Step 1: Exchange code for access + refresh token ──
     tracing::info!("Exchanging authorization code for TikTok tokens...");
 
-    let body = serde_json::json!({
-        "client_key": config.client_key,
-        "client_secret": config.client_secret,
-        "code": code,
-        "grant_type": "authorization_code",
-        "redirect_uri": config.redirect_uri,
-    });
+    let params = [
+        ("client_key", config.client_key.as_str()),
+        ("client_secret", config.client_secret.as_str()),
+        ("code", code),
+        ("code_verifier", code_verifier),
+        ("grant_type", "authorization_code"),
+        ("redirect_uri", config.redirect_uri.as_str()),
+    ];
+    let body_str = serde_urlencoded::to_string(&params).unwrap();
 
     let resp = client
         .post("https://open.tiktokapis.com/v2/oauth/token/")
-        .header("Content-Type", "application/json")
-        .json(&body)
+        .header("Content-Type", "application/x-www-form-urlencoded")
+        .body(body_str)
         .send()
         .await
         .map_err(|e| AppError::Auth(format!("Token exchange request failed: {e}")))?;

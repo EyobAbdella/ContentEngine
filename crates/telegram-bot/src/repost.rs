@@ -60,7 +60,7 @@ pub async fn run(){
                         .text("share_to_feed", "true")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("INSTAGRAM_SERVICE_URL")
+                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
                         .unwrap_or_else(|_| "http://localhost:3000".to_string());
 
                     bot.send_message(msg.chat.id, "Uploading to Instagram...").await?;
@@ -102,8 +102,8 @@ pub async fn run(){
                         .text("tags", "memaretime,shorts,viral")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("YOUTUBE_SERVICE_URL")
-                        .unwrap_or_else(|_| "http://localhost:3001".to_string());
+                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
 
                     bot.send_message(msg.chat.id, "Uploading to YouTube...").await?;
 
@@ -141,11 +141,11 @@ pub async fn run(){
                         .text("title", "#memaretime #viral #fyp")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("TIKTOK_SERVICE_URL")
-                        .unwrap_or_else(|_| "http://localhost:3002".to_string());
+                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
 
                     bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;
-
+                    bot.send_message(msg.chat.id, format!("============================Check if the video is private======================")).await?;
                     let resp = match client.post(&format!("{}/tiktok/upload", service_url))
                         .multipart(form)
                         .send()
