@@ -44,52 +44,98 @@ pub async fn run(){
                         return Ok(());
                     }
                 };
-                
-                let filename = video_path.split('/').last().unwrap_or("video.mp4").to_string();
-                let video_part = Part::bytes(buffer)
-                    .file_name(filename.clone())
-                    .mime_str("video/mp4")
-                    .unwrap();
 
-                let form = Form::new()
-                    .text("caption", "#memaretime")
-                    .text("share_to_feed", "true")
-                    .part("video", video_part);
-                
-                let service_url = std::env::var("INSTAGRAM_SERVICE_URL")
-                    .unwrap_or_else(|_| "http://localhost:3000".to_string());
-                
                 let client = reqwest::Client::new();
-                
-                bot.send_message(msg.chat.id, "Uploading to instagram...").await?;
-                
-                let resp = match client.post(&format!("{}/instagram/publish-reel", service_url))
-                    .multipart(form)
-                    .send()
-                    .await {
-                    Ok(res) => res,
-                    Err(e) => {
-                        bot.send_message(msg.chat.id, format!("Failed to contact instagram_service: {}", e)).await?;
-                        return Ok(());
-                    }
-                };
+                let filename = video_path.split('/').last().unwrap_or("video.mp4").to_string();
 
-                let status = resp.status();
-                if let Ok(body) = resp.text().await {
-                    if status.is_success() {
-                        bot.send_message(msg.chat.id, format!("reel posted successfully: {}", body)).await?;
+                // ─── Instagram Upload ─────────────────────────────────
+                {
+                    let video_part = Part::bytes(buffer.clone())
+                        .file_name(filename.clone())
+                        .mime_str("video/mp4")
+                        .unwrap();
+
+                    let form = Form::new()
+                        .text("caption", "#memaretime")
+                        .text("share_to_feed", "true")
+                        .part("video", video_part);
+
+                    let service_url = std::env::var("INSTAGRAM_SERVICE_URL")
+                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
+
+                    bot.send_message(msg.chat.id, "Uploading to Instagram...").await?;
+
+                    let resp = match client.post(&format!("{}/instagram/publish-reel", service_url))
+                        .multipart(form)
+                        .send()
+                        .await {
+                        Ok(res) => res,
+                        Err(e) => {
+                            bot.send_message(msg.chat.id, format!("Failed to contact instagram_service: {}", e)).await?;
+                            return Ok(());
+                        }
+                    };
+
+                    let status = resp.status();
+                    if let Ok(body) = resp.text().await {
+                        if status.is_success() {
+                            bot.send_message(msg.chat.id, format!("✅ Instagram: reel posted successfully: {}", body)).await?;
+                        } else {
+                            bot.send_message(msg.chat.id, format!("❌ Instagram API Error [{}]: {}", status, body)).await?;
+                        }
                     } else {
-                        bot.send_message(msg.chat.id, format!("API Error [{}]: {}", status, body)).await?;
-                        return Ok(());
+                        bot.send_message(msg.chat.id, format!("❌ Instagram API Error [{}]", status)).await?;
                     }
-                } else {
-                    bot.send_message(msg.chat.id, format!("API Error [{}]", status)).await?;
-                    return Ok(());
                 }
 
+                // ─── YouTube Upload ───────────────────────────────────
+                {
+                    let video_part = Part::bytes(buffer.clone())
+                        .file_name(filename.clone())
+                        .mime_str("video/mp4")
+                        .unwrap();
+
+                    let form = Form::new()
+                        .text("title", "#memaretime")
+                        .text("description", "#memaretime #shorts")
+                        .text("privacy", "public")
+                        .text("tags", "memaretime,shorts,viral")
+                        .part("video", video_part);
+
+                    let service_url = std::env::var("YOUTUBE_SERVICE_URL")
+                        .unwrap_or_else(|_| "http://localhost:3001".to_string());
+
+                    bot.send_message(msg.chat.id, "Uploading to YouTube...").await?;
+
+                    let resp = match client.post(&format!("{}/youtube/upload", service_url))
+                        .multipart(form)
+                        .send()
+                        .await {
+                        Ok(res) => res,
+                        Err(e) => {
+                            bot.send_message(msg.chat.id, format!("Failed to contact youtube_service: {}", e)).await?;
+                            return Ok(());
+                        }
+                    };
+
+                    let status = resp.status();
+                    if let Ok(body) = resp.text().await {
+                        if status.is_success() {
+                            bot.send_message(msg.chat.id, format!("✅ YouTube: video uploaded successfully: {}", body)).await?;
+                        } else {
+                            bot.send_message(msg.chat.id, format!("❌ YouTube API Error [{}]: {}", status, body)).await?;
+                        }
+                    } else {
+                        bot.send_message(msg.chat.id, format!("❌ YouTube API Error [{}]", status)).await?;
+                    }
+                }
+
+                // ─── Cleanup ──────────────────────────────────────────
                 if let Err(e) = tokio::fs::remove_file(&video_path).await {
                     bot.send_message(msg.chat.id, format!("Warning: failed to delete temp file: {}", e)).await?;
                 }
+
+                bot.send_message(msg.chat.id, "✅ All uploads complete!").await?;
                 Ok(())
             }
         }
