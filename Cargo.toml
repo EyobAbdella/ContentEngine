@@ -8,7 +8,8 @@ members = ["crates/ai_engine",
     "crates/automation_service",
     "crates/instagram_service",
     "crates/youtube_service",
-    "crates/tiktok_service"]
+    "crates/tiktok_service",
+    "crates/social_gateway"]
 
 resolver = "2"
 

@@ -3455,6 +3455,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "social_gateway"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "dotenvy",
+ "instagram_service",
+ "serde_json",
+ "tiktok_service",
+ "tokio",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+ "youtube_service",
+]
+
+[[package]]
 name = "socket2"
 version = "0.5.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
