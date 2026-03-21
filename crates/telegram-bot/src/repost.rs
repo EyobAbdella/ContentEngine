@@ -1,29 +1,12 @@
 use crate::reel_downloader::ReelDownloader;
 use teloxide::prelude::*;
 use std::sync::Arc;
-use emulator::Emulator;
-use tokio::sync::Mutex;
 
-macro_rules! emu_action{
-    ($bot: expr, $chat: expr, $expr: expr, $msg: expr) => {
-        if let Err(e) = $expr{
-            $bot.send_message($chat, format!("{}: {}", $msg, e)).await?;
-            return Ok(());
-        }
-    }
-}
 
 
 pub async fn run(){
     let reel_downloader = Arc::new(ReelDownloader::new());
-    let emulator = Arc::new(Mutex::new(
-            Emulator::new(
-               "192.168.8.121:36699",
-               "http://localhost:4723",
-               "com.instagram.android",
-               ".activity.MainTabActivity"
-            )
-        ));
+
 
     let bot = Bot::new(std::env::var("TELOXIDE_REPOST_TOKEN").unwrap());
 
@@ -31,7 +14,7 @@ pub async fn run(){
 
         move |bot: Bot, msg: Message| {
             let reel_downloader = Arc::clone(&reel_downloader);
-            let emulator = Arc::clone(&emulator);
+
 
             async move {
 
@@ -52,55 +35,61 @@ pub async fn run(){
                     }
                 };
 
-                let mut emu = emulator.lock().await;
+                use reqwest::multipart::{Form, Part};
 
-                let remote_path = match emu.push_media_to_android(&video_path, "/sdcard/Download").await {
-                    Ok(path) => path,
+                let buffer = match tokio::fs::read(&video_path).await {
+                    Ok(b) => b,
                     Err(e) => {
-                        bot.send_message(msg.chat.id, format!("push media to android emulator error: {e}")).await?;
+                        bot.send_message(msg.chat.id, format!("Failed to read video file: {}", e)).await?;
+                        return Ok(());
+                    }
+                };
+                
+                let filename = video_path.split('/').last().unwrap_or("video.mp4").to_string();
+                let video_part = Part::bytes(buffer)
+                    .file_name(filename.clone())
+                    .mime_str("video/mp4")
+                    .unwrap();
+
+                let form = Form::new()
+                    .text("caption", "#memaretime")
+                    .text("share_to_feed", "true")
+                    .part("video", video_part);
+                
+                let service_url = std::env::var("INSTAGRAM_SERVICE_URL")
+                    .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                
+                let client = reqwest::Client::new();
+                
+                bot.send_message(msg.chat.id, "Uploading to instagram...").await?;
+                
+                let resp = match client.post(&format!("{}/instagram/publish-reel", service_url))
+                    .multipart(form)
+                    .send()
+                    .await {
+                    Ok(res) => res,
+                    Err(e) => {
+                        bot.send_message(msg.chat.id, format!("Failed to contact instagram_service: {}", e)).await?;
                         return Ok(());
                     }
                 };
 
+                let status = resp.status();
+                if let Ok(body) = resp.text().await {
+                    if status.is_success() {
+                        bot.send_message(msg.chat.id, format!("reel posted successfully: {}", body)).await?;
+                    } else {
+                        bot.send_message(msg.chat.id, format!("API Error [{}]: {}", status, body)).await?;
+                        return Ok(());
+                    }
+                } else {
+                    bot.send_message(msg.chat.id, format!("API Error [{}]", status)).await?;
+                    return Ok(());
+                }
 
-                Emulator::sleep_random_secs(5, 10).await;
-                emu_action!(bot, msg.chat.id, emu.create_session().await, "session error");
-
-                Emulator::sleep_random_secs(10, 20).await;
-                emu_action!(bot, msg.chat.id, emu.tap_on_screen(64, 135).await, "Tap error");
-
-
-                Emulator::sleep_random_secs(2, 5).await;
-                emu_action!(bot, msg.chat.id, emu.tap_on_screen(1026, 72).await, "Tap error");
-
-
-                Emulator::sleep_random_secs(2, 5).await;
-                emu_action!(bot, msg.chat.id, emu.tap_on_screen(975, 1740).await, "Tap error");
-
-
-                Emulator::sleep_random_secs(3, 6).await;
-                emu_action!(bot, msg.chat.id, emu.input_text("id", "com.instagram.android:id/caption_input_text_view", "#memetime #memevideo").await, "Input text error");
-
-
-                Emulator::sleep_random_secs(6, 12).await;
-                emu_action!(bot, msg.chat.id, emu.tap_on_screen(850, 1690).await, "Tap error");
-
-
-                Emulator::sleep_random_secs(5, 10).await;
-                emu_action!(bot, msg.chat.id, emu.wait_until_text_disappears("open to finish").await, "error waiting until text disappears");
-
-
-                Emulator::sleep_random_secs(15, 25).await;
-                emu_action!(bot, msg.chat.id, emu.close_session().await, "close session error");
-
-
-                Emulator::sleep_random_secs(2, 5).await;
-                emu_action!(bot, msg.chat.id, emu.terminate_app("com.instagram.android").await, "app terminate error");
-
-
-                emu_action!(bot, msg.chat.id, emu.delete_file_from_emulator(&remote_path).await, "Failed deleting video from emulator but the video posted successfully");
-
-                bot.send_message(msg.chat.id, "reel posted successfully").await?;
+                if let Err(e) = tokio::fs::remove_file(&video_path).await {
+                    bot.send_message(msg.chat.id, format!("Warning: failed to delete temp file: {}", e)).await?;
+                }
                 Ok(())
             }
         }

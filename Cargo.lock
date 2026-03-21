@@ -3839,7 +3839,6 @@ version = "0.1.0"
 dependencies = [
  "ai_engine",
  "dotenvy",
- "emulator",
  "regex",
  "reqwest 0.11.27",
  "serde_json",

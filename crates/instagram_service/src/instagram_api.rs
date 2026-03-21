@@ -129,7 +129,7 @@ pub async fn check_container_status(
         .await
         .map_err(|e| format!("Failed to read status response: {e}"))?;
 
-    tracing::debug!("Container status response: {}", body);
+    tracing::info!("Container status response: {}", body);
 
     let parsed: ContainerStatusResponse = serde_json::from_str(&body)
         .map_err(|e| format!("Failed to parse status response: {e} — body: {body}"))?;
