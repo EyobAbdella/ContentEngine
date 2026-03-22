@@ -45,7 +45,10 @@ pub async fn run(){
                     }
                 };
 
-                let client = reqwest::Client::new();
+                let client = reqwest::Client::builder()
+                    .timeout(std::time::Duration::from_secs(600)) // 10 minutes timeout for gateway operations
+                    .build()
+                    .unwrap_or_else(|_| reqwest::Client::new());
                 let filename = video_path.split('/').last().unwrap_or("video.mp4").to_string();
 
                 // ─── Instagram Upload ─────────────────────────────────
@@ -78,10 +81,10 @@ pub async fn run(){
 
                     let status = resp.status();
                     if let Ok(body) = resp.text().await {
-                        if status.is_success() {
+                        if status.is_success() && body.contains("\"success\":true") {
                             bot.send_message(msg.chat.id, format!("✅ Instagram: reel posted successfully: {}", body)).await?;
                         } else {
-                            bot.send_message(msg.chat.id, format!("❌ Instagram API Error [{}]: {}", status, body)).await?;
+                            bot.send_message(msg.chat.id, format!("❌ Instagram API Warning/Error [{}]: {}", status, body)).await?;
                         }
                     } else {
                         bot.send_message(msg.chat.id, format!("❌ Instagram API Error [{}]", status)).await?;
@@ -120,10 +123,10 @@ pub async fn run(){
 
                     let status = resp.status();
                     if let Ok(body) = resp.text().await {
-                        if status.is_success() {
+                        if status.is_success() && body.contains("\"success\":true") {
                             bot.send_message(msg.chat.id, format!("✅ YouTube: video uploaded successfully: {}", body)).await?;
                         } else {
-                            bot.send_message(msg.chat.id, format!("❌ YouTube API Error [{}]: {}", status, body)).await?;
+                            bot.send_message(msg.chat.id, format!("❌ YouTube API Warning/Error [{}]: {}", status, body)).await?;
                         }
                     } else {
                         bot.send_message(msg.chat.id, format!("❌ YouTube API Error [{}]", status)).await?;
@@ -131,43 +134,43 @@ pub async fn run(){
                 }
 
                 // ─── TikTok Upload ────────────────────────────────────
-                {
-                    let video_part = Part::bytes(buffer.clone())
-                        .file_name(filename.clone())
-                        .mime_str("video/mp4")
-                        .unwrap();
+                // {
+                //     let video_part = Part::bytes(buffer.clone())
+                //         .file_name(filename.clone())
+                //         .mime_str("video/mp4")
+                //         .unwrap();
 
-                    let form = Form::new()
-                        .text("title", "#memaretime #viral #fyp")
-                        .part("video", video_part);
+                //     let form = Form::new()
+                //         .text("title", "#memaretime #viral #fyp")
+                //         .part("video", video_part);
 
-                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
-                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                //     let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                //         .unwrap_or_else(|_| "http://localhost:3000".to_string());
 
-                    bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;
-                    bot.send_message(msg.chat.id, format!("============================Check if the video is private======================")).await?;
-                    let resp = match client.post(&format!("{}/tiktok/upload", service_url))
-                        .multipart(form)
-                        .send()
-                        .await {
-                        Ok(res) => res,
-                        Err(e) => {
-                            bot.send_message(msg.chat.id, format!("Failed to contact tiktok_service: {}", e)).await?;
-                            return Ok(());
-                        }
-                    };
+                //     bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;
+                //     bot.send_message(msg.chat.id, format!("============================Check if the video is private======================")).await?;
+                //     let resp = match client.post(&format!("{}/tiktok/upload", service_url))
+                //         .multipart(form)
+                //         .send()
+                //         .await {
+                //         Ok(res) => res,
+                //         Err(e) => {
+                //             bot.send_message(msg.chat.id, format!("Failed to contact tiktok_service: {}", e)).await?;
+                //             return Ok(());
+                //         }
+                //     };
 
-                    let status = resp.status();
-                    if let Ok(body) = resp.text().await {
-                        if status.is_success() {
-                            bot.send_message(msg.chat.id, format!("✅ TikTok: video uploaded successfully: {}", body)).await?;
-                        } else {
-                            bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]: {}", status, body)).await?;
-                        }
-                    } else {
-                        bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]", status)).await?;
-                    }
-                }
+                //     let status = resp.status();
+                //     if let Ok(body) = resp.text().await {
+                //         if status.is_success() {
+                //             bot.send_message(msg.chat.id, format!("✅ TikTok: video uploaded successfully: {}", body)).await?;
+                //         } else {
+                //             bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]: {}", status, body)).await?;
+                //         }
+                //     } else {
+                //         bot.send_message(msg.chat.id, format!("❌ TikTok API Error [{}]", status)).await?;
+                //     }
+                // }
 
                 // ─── Cleanup ──────────────────────────────────────────
                 if let Err(e) = tokio::fs::remove_file(&video_path).await {

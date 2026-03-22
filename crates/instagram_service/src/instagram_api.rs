@@ -50,7 +50,10 @@ pub async fn create_reel_container(
     caption: Option<&str>,
     share_to_feed: bool,
 ) -> Result<String, String> {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
 
     let mut params = vec![
         ("media_type", "REELS".to_string()),
@@ -111,7 +114,10 @@ pub async fn check_container_status(
     container_id: &str,
     access_token: &str,
 ) -> Result<String, String> {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
 
     let url = format!(
         "https://graph.instagram.com/{}?fields=status_code,status&access_token={}",
@@ -143,7 +149,10 @@ pub async fn publish_container(
     container_id: &str,
     access_token: &str,
 ) -> Result<String, String> {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
 
     let url = format!(
         "https://graph.instagram.com/{}/media_publish",
