@@ -17,14 +17,12 @@ impl InstagramConfig {
     /// - INSTAGRAM_APP_SECRET  
     /// - INSTAGRAM_REDIRECT_URI
     pub fn from_env() -> Self {
-        let redirect_uri = env::var("INSTAGRAM_REDIRECT_URI")
-            .unwrap_or_else(|_| "http://localhost:3000/auth/instagram/callback".to_string());
+        let base_url = env::var("BASE_URL")
+            .unwrap_or_else(|_| "http://localhost:3000".to_string());
+        let base_url = base_url.trim_end_matches('/');
             
-        let public_url = env::var("PUBLIC_SERVER_URL")
-            .unwrap_or_else(|_| {
-                // Auto-extract the base URL from the redirect URI if not provided
-                redirect_uri.split("/auth/").next().unwrap_or("http://localhost:3000").to_string()
-            });
+        let redirect_uri = format!("{}/auth/instagram/callback", base_url);
+        let public_url = base_url.to_string();
 
         Self {
             app_id: env::var("INSTAGRAM_APP_ID")

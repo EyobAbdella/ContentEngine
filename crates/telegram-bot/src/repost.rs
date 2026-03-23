@@ -63,8 +63,9 @@ pub async fn run(){
                         .text("share_to_feed", "true")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                    let service_url = std::env::var("BASE_URL")
                         .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                    let service_url = service_url.trim_end_matches('/');
 
                     bot.send_message(msg.chat.id, "Uploading to Instagram...").await?;
 
@@ -105,8 +106,9 @@ pub async fn run(){
                         .text("tags", "memaretime,shorts,viral")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                    let service_url = std::env::var("BASE_URL")
                         .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                    let service_url = service_url.trim_end_matches('/');
 
                     bot.send_message(msg.chat.id, "Uploading to YouTube...").await?;
 
@@ -144,8 +146,9 @@ pub async fn run(){
                 //         .text("title", "#memaretime #viral #fyp")
                 //         .part("video", video_part);
 
-                //     let service_url = std::env::var("SOCIAL_GATEWAY_URL")
+                //     let service_url = std::env::var("BASE_URL")
                 //         .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                //     let service_url = service_url.trim_end_matches('/');
 
                 //     bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;
                 //     bot.send_message(msg.chat.id, format!("============================Check if the video is private======================")).await?;

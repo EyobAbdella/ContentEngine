@@ -18,16 +18,12 @@ pub struct YoutubeConfig {
 impl YoutubeConfig {
     /// Load configuration from environment variables.
     pub fn from_env() -> Self {
-        let redirect_uri = env::var("YOUTUBE_REDIRECT_URI")
-            .unwrap_or_else(|_| "http://localhost:3001/auth/youtube/callback".to_string());
+        let base_url = env::var("BASE_URL")
+            .unwrap_or_else(|_| "http://localhost:3001".to_string());
+        let base_url = base_url.trim_end_matches('/');
 
-        let public_url = env::var("YOUTUBE_PUBLIC_URL").unwrap_or_else(|_| {
-            redirect_uri
-                .split("/auth/")
-                .next()
-                .unwrap_or("http://localhost:3001")
-                .to_string()
-        });
+        let redirect_uri = format!("{}/auth/youtube/callback", base_url);
+        let public_url = base_url.to_string();
 
         Self {
             client_id: env::var("YOUTUBE_CLIENT_ID")

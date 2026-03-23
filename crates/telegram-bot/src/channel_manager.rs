@@ -68,6 +68,9 @@ async fn send_preview(
 ) -> ResponseResult<()> {
     let _ = bot.send_message(chat_id, separator).await?;
 
+    let channel_info = format!("📢 This content will be posted to: {}", channel);
+    let _ = bot.send_message(chat_id, &channel_info).await?;
+
     if !media_url.is_empty() {
         bot.send_message(chat_id, "=============Before AI edit===========").await?;
     } else {

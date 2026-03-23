@@ -19,8 +19,11 @@ pub struct TikTokConfig {
 impl TikTokConfig {
     /// Load configuration from environment variables.
     pub fn from_env() -> Self {
-        let redirect_uri = env::var("TIKTOK_REDIRECT_URI")
-            .unwrap_or_else(|_| "http://localhost:3002/auth/tiktok/callback".to_string());
+        let base_url = env::var("BASE_URL")
+            .unwrap_or_else(|_| "http://localhost:3002".to_string());
+        let base_url = base_url.trim_end_matches('/');
+
+        let redirect_uri = format!("{}/auth/tiktok/callback", base_url);
 
         Self {
             client_key: env::var("TIKTOK_CLIENT_KEY")
