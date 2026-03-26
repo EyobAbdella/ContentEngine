@@ -1,0 +1,12 @@
+[package]
+name = "caption_generator_service"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { version = "1.43.0", features = ["full"] }
+anyhow = "1.0.95"
+whisper-rs = "0.11.1" # Standard rust wrapper for whisper.cpp
+walkdir = "2.5.0"
+ai_engine = { path = "../ai_engine" }
+dotenv = "0.15.0"

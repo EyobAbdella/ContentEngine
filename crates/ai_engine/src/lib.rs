@@ -101,4 +101,61 @@ impl AiRequest{
 
     } 
     
+    pub async fn gemini_multimodal(&self, image_paths: &[String]) -> Result<String> {
+        use base64::{Engine as _, engine::general_purpose};
+
+        dotenv().ok();
+        let api_key = env::var("GEMEINI_API_KEY").expect("GEMEINI_API_KEY not set in .env");
+
+        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent";
+
+        let client = Client::new();
+
+        let mut parts = vec![json!({ "text": self.input })];
+
+        for path in image_paths {
+            let bytes = std::fs::read(path)?;
+            let b64 = general_purpose::STANDARD.encode(&bytes);
+            parts.push(json!({
+                "inlineData": {
+                    "mimeType": "image/jpeg",
+                    "data": b64
+                }
+            }));
+        }
+
+        let body = json!({
+            "systemInstruction": {
+                "parts": [
+                    { "text": self.system_prompt }
+                ]
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": parts
+                }
+            ]
+        });
+
+        let response = client
+            .post(url)
+            .header("Content-Type", "application/json")
+            .header("x-goog-api-key", api_key)
+            .json(&body)
+            .send()
+            .await?;
+
+        let response_text = response.text().await?;
+        
+        let json_val: Value = serde_json::from_str(&response_text)?;
+        
+        if let Some(err) = json_val.get("error") {
+            return Err(anyhow::anyhow!("Gemini API Error: {}", err));
+        }
+
+        let text = json_val["candidates"][0]["content"]["parts"][0]["text"].as_str().unwrap_or("").to_string();
+        
+        Ok(text)
+    }
 }
