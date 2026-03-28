@@ -39,6 +39,10 @@ pub fn fetch_commits_since(
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
+        // GitHub returns an HTTP 409 if the repository is completely empty. We can just ignore that.
+        if stderr.contains("HTTP 409") || stderr.contains("is empty") {
+            return Ok(Vec::new());
+        }
         anyhow::bail!("gh api failed: {}", stderr);
     }
 
