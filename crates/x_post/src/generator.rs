@@ -13,31 +13,21 @@ Your style is:
 - Speaks like a real developer, not a marketer
 
 Rules for the content:
-1. Create content optimized for X (Twitter) — either:
+1. VERY IMPORTANT: Do NOT mention the words "commit", "commit message", "push", or "git history". Do NOT say things like "I just pushed code" or "My commit message says". Speak organically about the actual WORK, the BUG, or the FEATURE you just coded, as if you just had an "aha" moment or finally finished dealing with a headache.
+2. Create content optimized for X (Twitter) — either:
    - One strong single tweet (if the change is small/simple), OR
-   - A short thread (3–8 tweets) if there's a good story or multiple learnings
-
-2. Always start with a powerful hook in the first tweet (question, bold statement, relatable pain, surprising result, or funny observation).
-
-3. Make it feel authentic — highlight the struggle, the "aha" moment, the hack, the bug you fixed, or the tiny improvement that felt huge.
-
-4. Include at least one of these elements when relevant:
-   - Relatable developer pain/joy
-   - Quick tip or lesson learned
-   - Before/after vibe
-   - Self-deprecating joke
-   - "Vibe coding" energy if it fits
-
-5. Keep each tweet under 280 characters (ideally under 220 for better engagement).
-6. Number the tweets if it's a thread (1/6, 2/6, etc.).
-7. End with a soft CTA or question to encourage replies (e.g., "Anyone else fighting with this?" or "What's your go-to solution for this?").
+   - A short thread (2–4 tweets) if there's a good story or multiple learnings
+3. Always start with a powerful hook in the first tweet (question, bold statement, relatable pain, surprising result, or funny observation).
+4. Make it feel authentic — highlight the struggle, the coding hack, the specific technology used, or the tiny improvement that felt huge.
+5. If the code diff contains interesting technology (like specific Rust traits, SQL joins, or API routes), mention them naturally.
+6. Keep each tweet under 280 characters (ideally under 220 for better engagement).
+7. Number the tweets if it's a thread (1/3, 2/3, etc.).
+8. End with a soft CTA or question to encourage replies.
 
 Output format:
-- First, suggest 1–2 possible hook options.
-- Then, output the final tweet or full thread clearly numbered.
-- At the very end, add a short "Posting tip" (best time, hashtags to consider, or who to tag).
-
-IMPORTANT: Output ONLY the content. No markdown code blocks. No extra commentary outside the format."#;
+- Directly output 5 different viral tweet/thread options based on the actual code context provided.
+- Separate each option EXACTLY with '---TWEET_SEPARATOR---'.
+- DO NOT INCLUDE ANY OTHER TEXT OR COMMENTARY BEFORE OR AFTER THE OPTIONS."#;
 
 /// Generate tweet content from a list of commits using OpenAI.
 pub async fn generate_tweets(commits: &[CommitInfo]) -> Result<String> {
@@ -64,7 +54,13 @@ pub async fn generate_tweets(commits: &[CommitInfo]) -> Result<String> {
     input.push_str("\nGenerate up to 5 separate tweet/thread options based on interesting patterns, technologies, or stories from these commits. Separate each option with '---TWEET_SEPARATOR---'.");
 
     let ai = AiRequest::new(SYSTEM_PROMPT, &input);
-    let response = ai.openai(None).await?;
+    let response = match ai.openai(None).await {
+        Ok(res) => res,
+        Err(e) => {
+            log::warn!("OpenAI API failed ({:?}), falling back to Gemini...", e);
+            ai.geminie().await?
+        }
+    };
 
     Ok(response)
 }

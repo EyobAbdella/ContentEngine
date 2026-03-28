@@ -26,8 +26,9 @@ async fn main() -> Result<()> {
     let bot_token = env::var("X_POST_TOKEN")
         .or_else(|_| env::var("TELOXIDE_REPOST_TOKEN"))
         .context("X_POST_TOKEN not found in env")?;
-    let chat_id =
-        env::var("CHANNEL_MANAGER_CHAT_ID").context("CHANNEL_MANAGER_CHAT_ID not found in env")?;
+    let chat_id = env::var("X_POST_CHAT_ID")
+        .or_else(|_| env::var("CHANNEL_MANAGER_CHAT_ID"))
+        .context("X_POST_CHAT_ID or CHANNEL_MANAGER_CHAT_ID not found in env")?;
 
     // Validate OpenAI API key
     if env::var("OPENAI_API_KEY").is_err() {
@@ -62,8 +63,8 @@ async fn main() -> Result<()> {
 }
 
 async fn process_repos(state: &mut AppState, bot_token: &str, chat_id: &str) -> Result<()> {
-    // Fetch up to 1000 active repos for the authenticated user (including public and private)
-    let repos = github::list_active_repos(1000)?;
+    // Fetch top 8 active repos (private or public) that the user is working on
+    let repos = github::list_active_repos(8)?;
     if repos.is_empty() {
         info!("No active repos found.");
         return Ok(());

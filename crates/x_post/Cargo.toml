@@ -2,6 +2,7 @@
 name = "x_post"
 version = "0.1.0"
 edition = "2024"
+default-run = "x_post"
 
 [dependencies]
 ai_engine = { path = "../ai_engine" }
@@ -14,3 +15,4 @@ dotenvy = "0.15"
 anyhow = "1.0"
 log = "0.4"
 env_logger = "0.11"
+teloxide = { version = "0.13", features = ["macros"] }

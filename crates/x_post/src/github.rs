@@ -26,12 +26,19 @@ pub fn fetch_commits_since(
         None => String::new(),
     };
 
+    // Quick hack to ensure ContentEngine's 'develop' pushes are caught
+    let branch_param = if repo == "ContentEngine" {
+        "&sha=develop"
+    } else {
+        ""
+    };
+
     let output = Command::new("gh")
         .args([
             "api",
             &format!(
-                "repos/{}/{}/commits?per_page={}{}",
-                owner, repo, limit, since_param
+                "repos/{}/{}/commits?per_page={}{}{}",
+                owner, repo, limit, since_param, branch_param
             ),
         ])
         .output()
