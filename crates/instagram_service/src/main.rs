@@ -62,6 +62,7 @@ async fn main() {
         // Static file serving for uploads
         .nest_service("/uploads", tower_http::services::ServeDir::new("./uploads"))
         .layer(cors)
+        .layer(axum::extract::DefaultBodyLimit::disable())
         .with_state(state);
 
     let addr = "0.0.0.0:3000";

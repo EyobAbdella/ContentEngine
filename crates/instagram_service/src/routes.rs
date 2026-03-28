@@ -190,33 +190,81 @@ pub async fn publish_reel(
     std::fs::create_dir_all("./uploads").ok();
 
     // Parse the multipart payload
-    while let Ok(Some(field)) = multipart.next_field().await {
-        let name = field.name().unwrap_or("").to_string();
+    loop {
+        match multipart.next_field().await {
+            Ok(Some(mut field)) => {
+                let name = field.name().unwrap_or("").to_string();
+                tracing::info!("Received multipart field: '{}'", name);
 
-        if name == "video" {
-            let file_ext = field.file_name()
-                .and_then(|n| n.split('.').last())
-                .unwrap_or("mp4");
-            
-            let filename = format!("{}.{}", uuid::Uuid::new_v4(), file_ext);
-            let filepath = format!("./uploads/{}", filename);
+                if name == "video" {
+                    let file_ext = field.file_name()
+                        .and_then(|n| n.split('.').last())
+                        .unwrap_or("mp4");
+                    
+                    let filename = format!("{}.{}", uuid::Uuid::new_v4(), file_ext);
+                    let filepath = format!("./uploads/{}", filename);
 
-            if let Ok(data) = field.bytes().await {
-                if std::fs::write(&filepath, data).is_ok() {
-                    video_filename = Some(filename);
+                    // Stream to disk in chunks instead of loading entirely into memory
+                    match tokio::fs::File::create(&filepath).await {
+                        Ok(mut file) => {
+                            use tokio::io::AsyncWriteExt;
+                            let mut total_bytes: u64 = 0;
+                            let mut write_error = false;
+
+                            loop {
+                                match field.chunk().await {
+                                    Ok(Some(chunk)) => {
+                                        total_bytes += chunk.len() as u64;
+                                        if let Err(e) = file.write_all(&chunk).await {
+                                            tracing::error!("Error writing video chunk to disk: {}", e);
+                                            write_error = true;
+                                            break;
+                                        }
+                                    }
+                                    Ok(None) => break, // End of field stream
+                                    Err(e) => {
+                                        tracing::error!("Error reading video chunk from multipart stream: {}", e);
+                                        write_error = true;
+                                        break;
+                                    }
+                                }
+                            }
+
+                            if !write_error && total_bytes > 0 {
+                                if let Err(e) = file.flush().await {
+                                    tracing::error!("Error flushing video file: {}", e);
+                                } else {
+                                    tracing::info!("Successfully streamed video to disk: {} bytes", total_bytes);
+                                    video_filename = Some(filename);
+                                }
+                            } else if total_bytes == 0 {
+                                tracing::error!("Video field was empty (0 bytes received)");
+                                let _ = tokio::fs::remove_file(&filepath).await;
+                            }
+                        }
+                        Err(e) => tracing::error!("Failed to create upload file {}: {}", filepath, e),
+                    }
+                } else if name == "caption" {
+                    if let Ok(text) = field.text().await {
+                        tracing::info!("Successfully read caption field");
+                        caption = Some(text);
+                    }
+                } else if name == "share_to_feed" {
+                    if let Ok(text) = field.text().await {
+                        tracing::info!("Successfully read share_to_feed field");
+                        share_to_feed = text.to_lowercase() == "true";
+                    }
+                } else if name == "ig_user_id" {
+                    if let Ok(text) = field.text().await {
+                        tracing::info!("Successfully read ig_user_id field");
+                        ig_user_id = Some(text);
+                    }
                 }
             }
-        } else if name == "caption" {
-            if let Ok(text) = field.text().await {
-                caption = Some(text);
-            }
-        } else if name == "share_to_feed" {
-            if let Ok(text) = field.text().await {
-                share_to_feed = text.to_lowercase() == "true";
-            }
-        } else if name == "ig_user_id" {
-            if let Ok(text) = field.text().await {
-                ig_user_id = Some(text);
+            Ok(None) => break, // Reached end of multipart stream
+            Err(e) => {
+                tracing::error!("Error parsing multipart field: {}", e);
+                break;
             }
         }
     }

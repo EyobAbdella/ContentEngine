@@ -51,6 +51,19 @@ pub async fn run(){
                     .unwrap_or_else(|_| reqwest::Client::new());
                 let filename = video_path.split('/').last().unwrap_or("video.mp4").to_string();
 
+                bot.send_message(msg.chat.id, "Generating caption with AI...").await?;
+                let model_path = std::env::var("WHISPER_MODEL_PATH").unwrap_or_else(|_| "ggml-base.en.bin".to_string());
+                
+                let generated_caption = match caption_generator_service::generate_caption(&video_path, &model_path).await {
+                    Ok(cap) => cap,
+                    Err(e) => {
+                        bot.send_message(msg.chat.id, format!("Caption generation failed: {}, using fallback.", e)).await?;
+                        "#memaretime #viral".to_string()
+                    }
+                };
+                
+                bot.send_message(msg.chat.id, format!("Generated Caption:\n{}", generated_caption)).await?;
+
                 // ─── Instagram Upload ─────────────────────────────────
                 {
                     let video_part = Part::bytes(buffer.clone())
@@ -59,13 +72,11 @@ pub async fn run(){
                         .unwrap();
 
                     let form = Form::new()
-                        .text("caption", "#memaretime")
+                        .text("caption", generated_caption.clone())
                         .text("share_to_feed", "true")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("BASE_URL")
-                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
-                    let service_url = service_url.trim_end_matches('/');
+                    let service_url = "http://localhost:3000";
 
                     bot.send_message(msg.chat.id, "Uploading to Instagram...").await?;
 
@@ -99,16 +110,23 @@ pub async fn run(){
                         .mime_str("video/mp4")
                         .unwrap();
 
+                    // Sanitize title for YouTube (max 100 chars, no newlines)
+                    let mut safe_title = generated_caption.replace('\n', " ");
+                    if safe_title.chars().count() > 95 {
+                        safe_title = format!("{}...", safe_title.chars().take(95).collect::<String>());
+                    }
+                    if safe_title.trim().is_empty() {
+                        safe_title = "Trending YouTube Short".to_string();
+                    }
+
                     let form = Form::new()
-                        .text("title", "#memaretime")
-                        .text("description", "#memaretime #shorts")
+                        .text("title", safe_title)
+                        .text("description", format!("{} #shorts", generated_caption))
                         .text("privacy", "public")
                         .text("tags", "memaretime,shorts,viral")
                         .part("video", video_part);
 
-                    let service_url = std::env::var("BASE_URL")
-                        .unwrap_or_else(|_| "http://localhost:3000".to_string());
-                    let service_url = service_url.trim_end_matches('/');
+                    let service_url = "http://localhost:3000";
 
                     bot.send_message(msg.chat.id, "Uploading to YouTube...").await?;
 

@@ -187,16 +187,58 @@ pub async fn upload_video(
     let mut privacy = "private".to_string();
     let mut tags: Option<Vec<String>> = None;
     let mut channel_id = None;
-    let mut video_bytes: Option<Vec<u8>> = None;
+    let mut video_temp_path: Option<String> = None;
 
-    // Parse multipart fields
-    while let Ok(Some(field)) = multipart.next_field().await {
+    // Ensure uploads directory exists
+    std::fs::create_dir_all("./uploads").ok();
+
+    // Parse multipart fields — stream video to disk instead of holding in memory
+    while let Ok(Some(mut field)) = multipart.next_field().await {
         let name = field.name().unwrap_or("").to_string();
 
         match name.as_str() {
             "video" => {
-                if let Ok(data) = field.bytes().await {
-                    video_bytes = Some(data.to_vec());
+                let filename = format!("{}.mp4", uuid::Uuid::new_v4());
+                let filepath = format!("./uploads/{}", filename);
+
+                match tokio::fs::File::create(&filepath).await {
+                    Ok(mut file) => {
+                        use tokio::io::AsyncWriteExt;
+                        let mut total_bytes: u64 = 0;
+                        let mut write_error = false;
+
+                        loop {
+                            match field.chunk().await {
+                                Ok(Some(chunk)) => {
+                                    total_bytes += chunk.len() as u64;
+                                    if let Err(e) = file.write_all(&chunk).await {
+                                        tracing::error!("Error writing video chunk to disk: {}", e);
+                                        write_error = true;
+                                        break;
+                                    }
+                                }
+                                Ok(None) => break,
+                                Err(e) => {
+                                    tracing::error!("Error reading video chunk from multipart stream: {}", e);
+                                    write_error = true;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if !write_error && total_bytes > 0 {
+                            if let Err(e) = file.flush().await {
+                                tracing::error!("Error flushing video file: {}", e);
+                            } else {
+                                tracing::info!("Successfully streamed video to disk: {} bytes", total_bytes);
+                                video_temp_path = Some(filepath);
+                            }
+                        } else if total_bytes == 0 {
+                            tracing::error!("Video field was empty (0 bytes received)");
+                            let _ = tokio::fs::remove_file(&filepath).await;
+                        }
+                    }
+                    Err(e) => tracing::error!("Failed to create upload file {}: {}", filepath, e),
                 }
             }
             "title" => {
@@ -228,9 +270,13 @@ pub async fn upload_video(
         }
     }
 
-    // Validate required fields
-    let video_data = video_bytes.ok_or_else(|| {
+    // Read saved video from disk
+    let video_path = video_temp_path.ok_or_else(|| {
         AppError::Validation("No video file uploaded in the `video` field".to_string())
+    })?;
+
+    let video_data = tokio::fs::read(&video_path).await.map_err(|e| {
+        AppError::Validation(format!("Failed to read uploaded video from disk: {}", e))
     })?;
 
     let title = title.ok_or_else(|| {
@@ -271,7 +317,12 @@ pub async fn upload_video(
         &privacy,
         tags,
     )
-    .await?;
+    .await;
+
+    // Clean up temp file
+    let _ = tokio::fs::remove_file(&video_path).await;
+
+    let video = video?;
 
     Ok(Json(UploadResponse {
         success: true,

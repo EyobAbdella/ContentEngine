@@ -103,7 +103,8 @@ async fn main() {
         .merge(ig_router)
         .merge(yt_router)
         .merge(tt_router)
-        .layer(cors);
+        .layer(cors)
+        .layer(axum::extract::DefaultBodyLimit::disable());
 
     let port = std::env::var("SOCIAL_GATEWAY_PORT").unwrap_or_else(|_| "3000".to_string());
     let addr = format!("0.0.0.0:{}", port);

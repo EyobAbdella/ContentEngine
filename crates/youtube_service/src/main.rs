@@ -67,6 +67,7 @@ async fn main() {
         // ── Health check ──
         .route("/", get(health_check))
         .layer(cors)
+        .layer(axum::extract::DefaultBodyLimit::disable())
         .with_state(state);
 
     let port = std::env::var("YOUTUBE_SERVICE_PORT").unwrap_or_else(|_| "3001".to_string());
