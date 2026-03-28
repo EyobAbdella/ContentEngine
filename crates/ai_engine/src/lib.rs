@@ -100,7 +100,50 @@ impl AiRequest{
 
 
     } 
-    
+
+    pub async fn openai(&self, model: Option<&str>) -> Result<String> {
+        dotenv().ok();
+        let api_key = env::var("OPENAI_API_KEY").expect("OPENAI_API_KEY not set in .env");
+        let model = model.unwrap_or("gpt-4o-mini");
+
+        let body = json!({
+            "model": model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": self.system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": self.input
+                }
+            ],
+            "temperature": 0.8
+        });
+
+        let response = self.client
+            .post("https://api.openai.com/v1/chat/completions")
+            .header("Content-Type", "application/json")
+            .header("Authorization", format!("Bearer {api_key}"))
+            .json(&body)
+            .send()
+            .await?;
+
+        let response_text = response.text().await?;
+        let json_val: Value = serde_json::from_str(&response_text)?;
+
+        if let Some(err) = json_val.get("error") {
+            return Err(anyhow::anyhow!("OpenAI API Error: {}", err));
+        }
+
+        let text = json_val["choices"][0]["message"]["content"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+
+        Ok(text)
+    }
+
     pub async fn gemini_multimodal(&self, image_paths: &[String]) -> Result<String> {
         use base64::{Engine as _, engine::general_purpose};
 
