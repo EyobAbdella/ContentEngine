@@ -7,7 +7,6 @@ use grammers_client::media::Media;
 use grammers_session::storages::SqliteSession;
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
-use std::io::{self, Write};
 use std::sync::Arc;
 use dotenv::dotenv;
 use std::env;
@@ -29,13 +28,14 @@ async fn main() -> Result<(), Box<dyn Error>>{
         .parse()
         .expect("telegram api_id must be number");
 
-    let api_hash: &str = &env::var("TELEGRAM_API_HASH").expect("telegram api_hash not set in .env");
-
     println!("connecting to telegram");
 
+    // --- Account Selection ---
+    let account = shared::telegram_accounts::prompt_select_account().await
+        .map_err(|e| -> Box<dyn Error> { e.into() })?;
+    println!("Connecting with account: {}", account.phone_number);
 
-
-    let session = Arc::new(SqliteSession::open("telegram_session.db").await?);
+    let session = Arc::new(SqliteSession::open(&account.session_file).await?);
     let pool = SenderPool::new(session, api_id);
     let handle = pool.handle;
     let updates_channel = pool.updates;
@@ -47,38 +47,11 @@ async fn main() -> Result<(), Box<dyn Error>>{
     });
 
     if !client.is_authorized().await?{
-        print!("enter phone number: ");
-        io::stdout().flush()?;
-        let mut phone_number = String::new();
-        io::stdin().read_line(&mut phone_number)?;
-        let phone_number = phone_number.trim();
-
-        let token = client.request_login_code(&phone_number, api_hash).await?;
-
-        print!("enter code: ");
-
-        io::stdout().flush()?;
-        let mut code = String::new();
-        io::stdin().read_line(&mut code)?;
-        let code = code.trim();
-
-
-        match client.sign_in(&token, code).await {
-            Ok(_) => println!("login successful"),
-            Err(grammers_client::SignInError::PasswordRequired(token)) => {
-                println!("2FA required");
-                print!("enter password");
-                io::stdout().flush()?;
-                let mut password = String::new();
-                io::stdin().read_line(&mut password)?;
-                let password = password.trim();
-
-                client.check_password(token, password).await?;
-                println!("login successful 2FA");
-
-            }
-            Err(e) => return Err(e.into()),
-        }
+        eprintln!(
+            "❌ Session for {} is not authorized. Please re-login:\n   cargo run -p shared --bin telegram_login",
+            account.phone_number
+        );
+        return Ok(());
     }
 
 

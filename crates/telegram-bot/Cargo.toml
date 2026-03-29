@@ -13,3 +13,4 @@ teloxide = { version = "0.12", features = ["macros"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
 ai_engine = {path = "../ai_engine"}
 shared = {path = "../shared"}
+caption_generator_service = {path = "../caption_generator_service"}

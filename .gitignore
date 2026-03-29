@@ -11,3 +11,5 @@ instagram_tokens.json
 .claude/
 *.mp4
 *.bin
+*.json
+*.session

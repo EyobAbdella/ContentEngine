@@ -12,10 +12,11 @@ async fn main() -> anyhow::Result<()> {
         .expect("TELEGRAM_API_ID not set")
         .parse()?;
 
-    let session_path = "telegram_session.db";
-    println!("Loading session from {}", session_path);
+    // --- Account Selection ---
+    let account = shared::telegram_accounts::prompt_select_account().await?;
+    println!("Connecting with account: {}", account.phone_number);
 
-    let session = Arc::new(SqliteSession::open(session_path).await?);
+    let session = Arc::new(SqliteSession::open(&account.session_file).await?);
     let pool = SenderPool::new(session, api_id);
     let handle = pool.handle;
     let client = Client::new(handle);
@@ -27,7 +28,10 @@ async fn main() -> anyhow::Result<()> {
     });
 
     if !client.is_authorized().await? {
-        println!("Error: The session is not authorized. Please log in first.");
+        eprintln!(
+            "❌ Session for {} is not authorized. Please re-login:\n   cargo run -p shared --bin telegram_login",
+            account.phone_number
+        );
         return Ok(());
     }
 
@@ -42,7 +46,6 @@ async fn main() -> anyhow::Result<()> {
         let id = peer.id();
         let username = peer.username().unwrap_or("(none)");
 
-        // Determine the type
         let peer_type = match &dialog.peer {
             grammers_client::peer::Peer::User(_) => "User",
             grammers_client::peer::Peer::Group(_) => "Group",
