@@ -13,3 +13,6 @@ instagram_tokens.json
 *.bin
 *.json
 *.session
+venv
+*.log
+*.pyc
