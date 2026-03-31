@@ -64,13 +64,19 @@ def extract_from_rehydration(page) -> List[ScrapedVideo]:
                             author_nickname = author_data.get('nickname', '')
                         else:
                             author_username = str(author_data or '')
-                            
+                        import datetime
+                        try:
+                            ts = int(v_data.get('createTime', 0))
+                            formatted_time = datetime.datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M:%S') if ts else ""
+                        except Exception:
+                            formatted_time = ""
+
                         videos.append(ScrapedVideo(
                             video_id=str(v_data.get('id', vid)),
                             author_username=author_username,
                             author_nickname=author_nickname,
                             description=v_data.get('desc', ''),
-                            create_time=int(v_data.get('createTime', 0)),
+                            create_time=formatted_time,
                             view_count=int(stats.get('playCount', 0)),
                             like_count=int(stats.get('diggCount', 0)),
                             comment_count=int(stats.get('commentCount', 0)),
@@ -91,6 +97,36 @@ def extract_from_rehydration(page) -> List[ScrapedVideo]:
             logger.error(f"Failed to parse rehydration JSON: {e}")
             
     return videos
+
+def parse_fuzzy_time(time_str: str) -> int:
+    from datetime import datetime, timedelta
+    import re
+    
+    time_str = time_str.strip().lower()
+    now = datetime.now()
+    try:
+        num_match = re.search(r'\d+', time_str)
+        num = int(num_match.group(0)) if num_match else 1
+        
+        if "sec" in time_str:
+            return int((now - timedelta(seconds=num)).timestamp())
+        elif "min" in time_str:
+            return int((now - timedelta(minutes=num)).timestamp())
+        elif "hour" in time_str:
+            return int((now - timedelta(hours=num)).timestamp())
+        elif "day" in time_str:
+            return int((now - timedelta(days=num)).timestamp())
+        elif "week" in time_str:
+            return int((now - timedelta(weeks=num)).timestamp())
+        elif "month" in time_str:
+            return int((now - timedelta(days=num*30)).timestamp())
+        elif "year" in time_str:
+            return int((now - timedelta(days=num*365)).timestamp())
+        elif "ago" in time_str:
+            return int(now.timestamp())
+    except Exception:
+        pass
+    return 0
 
 def extract_from_urlebird(html: str) -> List[ScrapedVideo]:
     from bs4 import BeautifulSoup
@@ -122,24 +158,32 @@ def extract_from_urlebird(html: str) -> List[ScrapedVideo]:
             play_count = 0
             like_count = 0
             comment_count = 0
+            create_time = 0
             
             stats_div = card.select_one(".stats")
             if stats_div:
                 for span in stats_div.select("span"):
-                    text = span.text.strip().replace(',', '')
+                    text = span.text.strip()
+                    clean_text = text.replace(',', '')
                     if span.select_one(".fa-play"):
-                        play_count = int("".join([c for c in text if c.isdigit()]) or 0)
+                        play_count = int("".join([c for c in clean_text if c.isdigit()]) or 0)
                     elif span.select_one(".fa-heart"):
-                        like_count = int("".join([c for c in text if c.isdigit()]) or 0)
+                        like_count = int("".join([c for c in clean_text if c.isdigit()]) or 0)
                     elif span.select_one(".fa-comment"):
-                        comment_count = int("".join([c for c in text if c.isdigit()]) or 0)
+                        comment_count = int("".join([c for c in clean_text if c.isdigit()]) or 0)
+            try:
+                import datetime
+                create_timestamp = int(vid) >> 32
+                create_time_str = datetime.datetime.fromtimestamp(create_timestamp).strftime('%Y-%m-%d %H:%M:%S')
+            except Exception:
+                create_time_str = ""
 
             videos.append(ScrapedVideo(
                 video_id=vid,
                 author_username=author_username,
                 author_nickname=author_username,
                 description=desc,
-                create_time=0,
+                create_time=create_time_str,
                 view_count=play_count,
                 like_count=like_count,
                 comment_count=comment_count,

@@ -6,7 +6,7 @@ class ScrapedVideo(BaseModel):
     author_username: str
     author_nickname: str
     description: str
-    create_time: int
+    create_time: str
     view_count: int
     like_count: int
     comment_count: int

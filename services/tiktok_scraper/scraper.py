@@ -1,9 +1,9 @@
 import logging
-from curl_cffi.requests import AsyncSession
-from config import SCRAPER_TIMEOUT_MS
-from parser import extract_from_urlebird
-from models import ScrapedVideo
+import asyncio
 from typing import List
+from models import ScrapedVideo
+from parser import extract_from_urlebird
+from scrapling.fetchers import AsyncStealthySession
 
 logger = logging.getLogger(__name__)
 
@@ -11,23 +11,29 @@ async def scrape_tiktok_hashtag(niche: str) -> List[ScrapedVideo]:
     url = f"https://urlebird.com/hash/{niche}/"
     
     try:
-        logger.info(f"Fetching TikTok niche via Urlebird: #{niche}")
+        logger.info(f"Fetching Urlebird for: {niche}")
         
-        timeout_sec = SCRAPER_TIMEOUT_MS / 1000.0 if SCRAPER_TIMEOUT_MS else 30.0
-        
-        async with AsyncSession(impersonate="chrome110") as client:
+        async with AsyncStealthySession(headless=True) as session:
             logger.debug("Fetching page...")
-            response = await client.get(
-                url,
-                timeout=timeout_sec
-            )
-            response.raise_for_status()
+            page = await session.fetch(url)
+            
+            # Wait a moment for dynamic content to be present
+            await asyncio.sleep(2)
+            
             logger.debug("Done fetching page!")
             
-            videos = extract_from_urlebird(response.text)
+            html = ""
+            if hasattr(page, "html_content"):
+                html = page.html_content
+            elif hasattr(page, "body"):
+                html = page.body.decode("utf-8")
+            elif hasattr(page, "text") and getattr(page, "text", ""):
+                html = page.text
+            
+            videos = extract_from_urlebird(html)
             
             if not videos:
-                logger.warning(f"Extraction failed for #{niche} on Urlebird")
+                logger.warning(f"Extraction failed for {niche} on Urlebird")
 
             return videos
             
