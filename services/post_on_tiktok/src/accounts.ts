@@ -222,8 +222,7 @@ export class AccountRegistryService {
       return profilePath;
     }
 
-    const configDir = path.dirname(this.config.paths.accountsConfigPath);
-    return path.resolve(configDir, profilePath);
+    return path.resolve(this.config.paths.serviceRoot, profilePath);
   }
 
   private async safeProfileExists(profilePath: string): Promise<boolean> {

@@ -87,9 +87,11 @@ async function bootstrapProfile(args: CliArgs): Promise<void> {
   );
 
   const context = await chromium.launchPersistentContext(account.profile_path, {
+    channel: "chrome",
     headless: false,
     slowMo: Math.max(config.browser.slowMoMs, 100),
-    viewport: { width: 1440, height: 960 },
+    viewport: null,
+    args: ["--start-maximized"],
   });
 
   context.setDefaultNavigationTimeout(config.browser.navigationTimeoutMs);
