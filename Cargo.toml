@@ -1,9 +1,17 @@
 [workspace]
-members = [
+members = ["crates/ai_engine",
     "crates/backend",
     "crates/emulator",
-    "crates/telegram-bot"
-]
+    "crates/shared",
+    "crates/content_listener",
+    "crates/telegram-bot",
+    "crates/automation_service",
+    "crates/instagram_service",
+    "crates/youtube_service",
+    "crates/tiktok_service",
+    "crates/social_gateway",
+    "crates/caption_generator_service",
+    "crates/x_post"]
 
 resolver = "2"
 

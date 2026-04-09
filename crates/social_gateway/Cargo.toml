@@ -1,0 +1,18 @@
+[package]
+name = "social_gateway"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+axum = { version = "0.8.8", features = ["macros", "multipart"] }
+tokio = { version = "1.49.0", features = ["macros", "rt-multi-thread"] }
+tower-http = { version = "0.6.6", features = ["cors", "fs"] }
+dotenvy = "0.15.7"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+serde_json = "1.0.149"
+
+# Import all three services as library dependencies
+instagram_service = { path = "../instagram_service" }
+youtube_service = { path = "../youtube_service" }
+tiktok_service = { path = "../tiktok_service" }

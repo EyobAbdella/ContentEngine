@@ -8,7 +8,7 @@ async fn main() -> Result<()> {
 
 
     let mut emulator = Emulator::new(
-            "192.168.8.105:5555",
+            "192.168.8.121:3669",
            "http://localhost:4723",
            "com.instagram.android",
            ".activity.MainTabActivity"

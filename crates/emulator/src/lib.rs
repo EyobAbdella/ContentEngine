@@ -221,11 +221,76 @@ impl Emulator {
 
     }
 
+    pub async fn find_element(&self, using: &str, selector: &str) -> Result<String> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        let payload = json!({ "using": using, "value": selector });
+        let res = self.client
+            .post(format!("{}/session/{}/element", self.appium_url, session_id))
+            .json(&payload)
+            .send()
+            .await?;
+        let body: serde_json::Value = res.json().await?;
+        let element_id = body["value"]["element-6066-11e4-a52e-4f735466cecf"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Element not found: {} = {}", using, selector))?
+            .to_string();
+        Ok(element_id)
+    }
+
+    pub async fn element_exists(&self, using: &str, selector: &str) -> Result<bool> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        let payload = json!({ "using": using, "value": selector });
+        let res = self.client
+            .post(format!("{}/session/{}/element", self.appium_url, session_id))
+            .json(&payload)
+            .send()
+            .await?;
+        let body: serde_json::Value = res.json().await?;
+        Ok(body["value"]["element-6066-11e4-a52e-4f735466cecf"].is_string())
+    }
+
+    pub async fn tap_element(&self, element_id: &str) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        self.client
+            .post(format!("{}/session/{}/element/{}/click", self.appium_url, session_id, element_id))
+            .json(&json!({}))
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    pub async fn type_into_element(&self, element_id: &str, text: &str) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        self.client
+            .post(format!("{}/session/{}/element/{}/value", self.appium_url, session_id, element_id))
+            .json(&json!({ "text": text }))
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    pub async fn clear_element(&self, element_id: &str) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        self.client
+            .post(format!("{}/session/{}/element/{}/clear", self.appium_url, session_id, element_id))
+            .json(&json!({}))
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    // Sends Android back key via W3C actions
+    pub async fn press_back(&self) -> Result<()> {
+        let session_id = self.session_id.as_ref().ok_or_else(|| anyhow::anyhow!("session not initialized"))?;
+        // UiAutomator2 supports pressBack via execute_script shortcut
+        self.client
+            .post(format!("{}/session/{}/execute/sync", self.appium_url, session_id))
+            .json(&json!({ "script": "mobile: pressKey", "args": [{"keycode": 4}] }))
+            .send()
+            .await?;
+        Ok(())
+    }
 }
-
-
-
-
 
 
 

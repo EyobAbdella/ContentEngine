@@ -7,8 +7,10 @@ default-run = "telegram-bot"
 [dependencies]
 dotenvy = "0.15.7"
 regex = "1.12.2"
-reqwest = { version = "0.11", features = ["blocking", "json", "gzip", "brotli", "deflate", "cookies"] }
+reqwest = { version = "0.11", features = ["blocking", "json", "gzip", "brotli", "deflate", "cookies", "multipart"] }
 serde_json = "1.0.149"
 teloxide = { version = "0.12", features = ["macros"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-emulator = {path = "../emulator"}
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }
+ai_engine = {path = "../ai_engine"}
+shared = {path = "../shared"}
+caption_generator_service = {path = "../caption_generator_service"}
