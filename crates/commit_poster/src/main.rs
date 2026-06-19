@@ -11,7 +11,7 @@ mod telegram;
 
 use state::AppState;
 
-const STATE_FILE: &str = "x_post_state.json";
+const STATE_FILE: &str = "commit_poster_state.json";
 // Default to checking every 2 hours if not specified
 const DEFAULT_INTERVAL_SECS: u64 = 7200;
 
@@ -21,21 +21,24 @@ async fn main() -> Result<()> {
     env_logger::init_from_env(env_logger::Env::default().default_filter_or("info"));
     dotenv().ok();
 
-    info!("Starting X Post Bot Daemon...");
+    info!("Starting Commit Poster Daemon...");
 
-    let bot_token = env::var("X_POST_TOKEN")
+    let bot_token = env::var("COMMIT_POSTER_TOKEN")
+        .or_else(|_| env::var("X_POST_TOKEN"))
         .or_else(|_| env::var("TELOXIDE_REPOST_TOKEN"))
-        .context("X_POST_TOKEN not found in env")?;
-    let chat_id = env::var("X_POST_CHAT_ID")
+        .context("COMMIT_POSTER_TOKEN not found in env")?;
+    let chat_id = env::var("COMMIT_POSTER_CHAT_ID")
+        .or_else(|_| env::var("X_POST_CHAT_ID"))
         .or_else(|_| env::var("CHANNEL_MANAGER_CHAT_ID"))
-        .context("X_POST_CHAT_ID or CHANNEL_MANAGER_CHAT_ID not found in env")?;
+        .context("COMMIT_POSTER_CHAT_ID not found in env")?;
 
     // Validate OpenAI API key
     if env::var("OPENAI_API_KEY").is_err() {
-        anyhow::bail!("OPENAI_API_KEY is required in .env for x_post bot");
+        anyhow::bail!("OPENAI_API_KEY is required in .env for commit_poster bot");
     }
 
-    let interval_secs = env::var("X_POST_INTERVAL_SECS")
+    let interval_secs = env::var("COMMIT_POSTER_INTERVAL_SECS")
+        .or_else(|_| env::var("X_POST_INTERVAL_SECS"))
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(DEFAULT_INTERVAL_SECS);
@@ -116,27 +119,40 @@ async fn process_repos(state: &mut AppState, bot_token: &str, chat_id: &str) -> 
             Ok(content) => {
                 let options = generator::parse_tweet_options(&content);
 
-                // Format message for Telegram
-                let mut message = format!("🚀 <b>New X Post Ideas for {}!</b>\n\n", repo_full);
-                for (i, opt) in options.iter().enumerate().take(5) {
-                    message.push_str(&format!(
-                        "<b>Option {}</b>:\n<code>{}</code>\n\n",
-                        i + 1,
-                        html_escape(opt)
-                    ));
+                if !options.x_posts.is_empty() {
+                    let mut x_message = format!("🚀 <b>New X / Twitter Ideas for {}!</b>\n\n", repo_full);
+                    for (i, opt) in options.x_posts.iter().enumerate().take(5) {
+                        x_message.push_str(&format!(
+                            "<b>Option {}</b>:\n<code>{}</code>\n\n",
+                            i + 1,
+                            html_escape(opt)
+                        ));
+                    }
+                    if let Err(e) = telegram::send_to_telegram(bot_token, chat_id, &x_message).await {
+                        error!("Failed to send X Telegram message for {}: {:?}", repo_full, e);
+                    } else {
+                        info!("Successfully sent X tweet options for {} to Telegram", repo_full);
+                    }
                 }
 
-                // Send to telegram
-                if let Err(e) = telegram::send_to_telegram(bot_token, chat_id, &message).await {
-                    error!("Failed to send Telegram message for {}: {:?}", repo_full, e);
-                } else {
-                    info!(
-                        "Successfully sent tweet options for {} to Telegram",
-                        repo_full
-                    );
-                    // Update state only if we successfully sent the message
-                    state.update_last_check(&repo_full, now);
+                if !options.linkedin_posts.is_empty() {
+                    let mut ln_message = format!("🚀 <b>New LinkedIn Ideas for {}!</b>\n\n", repo_full);
+                    for (i, opt) in options.linkedin_posts.iter().enumerate().take(3) {
+                        ln_message.push_str(&format!(
+                            "<b>Option {}</b>:\n<code>{}</code>\n\n",
+                            i + 1,
+                            html_escape(opt)
+                        ));
+                    }
+                    if let Err(e) = telegram::send_to_telegram(bot_token, chat_id, &ln_message).await {
+                        error!("Failed to send LinkedIn Telegram message for {}: {:?}", repo_full, e);
+                    } else {
+                        info!("Successfully sent LinkedIn options for {} to Telegram", repo_full);
+                    }
                 }
+
+                // Update state after sending attempts
+                state.update_last_check(&repo_full, now);
             }
             Err(e) => {
                 error!("Failed to generate tweets for {}: {:?}", repo_full, e);

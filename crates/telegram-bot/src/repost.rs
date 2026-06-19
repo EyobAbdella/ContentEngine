@@ -194,11 +194,11 @@ pub async fn run(){
                 // }
 
                 // ─── Cleanup ──────────────────────────────────────────
-                if let Err(e) = tokio::fs::remove_file(&video_path).await {
-                    bot.send_message(msg.chat.id, format!("Warning: failed to delete temp file: {}", e)).await?;
-                }
+                // if let Err(e) = tokio::fs::remove_file(&video_path).await {
+                //     bot.send_message(msg.chat.id, format!("Warning: failed to delete temp file: {}", e)).await?;
+                // }
 
-                bot.send_message(msg.chat.id, "✅ All uploads complete!").await?;
+                bot.send_message(msg.chat.id, format!("{} ✅ All uploads complete!", video_path)).await?;
                 Ok(())
             }
         }

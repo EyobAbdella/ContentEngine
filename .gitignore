@@ -16,3 +16,6 @@ instagram_tokens.json
 venv
 *.log
 *.pyc
+logs/
+__pycache__/
+*.sqlite3

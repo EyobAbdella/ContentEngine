@@ -579,6 +579,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "commit_poster"
+version = "0.1.0"
+dependencies = [
+ "ai_engine",
+ "anyhow",
+ "chrono",
+ "dotenvy",
+ "env_logger",
+ "log",
+ "reqwest 0.13.2",
+ "serde",
+ "serde_json",
+ "teloxide 0.13.0",
+ "tokio",
+]
+
+[[package]]
 name = "compression-codecs"
 version = "0.4.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5434,23 +5451,6 @@ name = "writeable"
 version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9edde0db4769d2dc68579893f2306b26c6ecfbe0ef499b013d731b7b9247e0b9"
-
-[[package]]
-name = "x_post"
-version = "0.1.0"
-dependencies = [
- "ai_engine",
- "anyhow",
- "chrono",
- "dotenvy",
- "env_logger",
- "log",
- "reqwest 0.13.2",
- "serde",
- "serde_json",
- "teloxide 0.13.0",
- "tokio",
-]
 
 [[package]]
 name = "yoke"

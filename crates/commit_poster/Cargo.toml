@@ -1,8 +1,8 @@
 [package]
-name = "x_post"
+name = "commit_poster"
 version = "0.1.0"
 edition = "2024"
-default-run = "x_post"
+default-run = "commit_poster"
 
 [dependencies]
 ai_engine = { path = "../ai_engine" }
