@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use chrono::{Duration, Utc};
 use dotenvy::dotenv;
-use log::{error, info};
+use log::{debug, error, info};
 use std::env;
 
 mod generator;
@@ -69,32 +69,60 @@ async fn process_commits(
     bot_token: &str,
     chat_id: &str,
 ) -> Result<()> {
-    // Determine `since` from state, defaulting to 24 hours ago.
-    // We subtract a 2-minute buffer from what we save so GitHub's ~1 min API propagation
-    // delay doesn't cause us to miss a commit that arrived during a previous run.
-    let since = if let Some(ts) = state.get_last_check(STATE_KEY) {
-        match chrono::DateTime::parse_from_rfc3339(ts) {
-            Ok(t) => t.with_timezone(&Utc),
-            Err(_) => {
-                info!("Could not parse last check timestamp, defaulting to 24 hours ago.");
-                Utc::now() - Duration::hours(24)
-            }
-        }
-    } else {
-        info!("No previous check found. Fetching commits from the last 24 hours.");
-        Utc::now() - Duration::hours(24)
-    };
+    // Fetch events from the last 24 hours to ensure we don't miss delayed events
+    // due to the GitHub Events API propagation delay.
+    let since = Utc::now() - Duration::hours(24);
 
     info!("Fetching all your commits since {}", since.to_rfc3339());
 
     let commits = github::fetch_my_commits_since(username, &since)?;
 
-    // Save state immediately with a 2-min rollback buffer so we never skip a commit
-    // that was pushed during this run but hadn't propagated to the Events API yet.
-    let next_check_from = Utc::now() - Duration::minutes(2);
-    state.update_last_check(STATE_KEY, next_check_from.to_rfc3339());
+    info!("GitHub API returned {} raw commits", commits.len());
+    let mut new_commits = Vec::new();
+    
+    // For migrating from the old timestamp-based state: if we have no processed commits,
+    // we use the old `__last_checked__` to avoid spamming the user with old commits.
+    let legacy_cutoff = if state.processed_commits.is_empty() {
+        state.get_last_check(STATE_KEY)
+             .and_then(|ts| chrono::DateTime::parse_from_rfc3339(ts).ok())
+             .map(|t| t.with_timezone(&Utc))
+    } else {
+        None
+    };
+    debug!("legacy_cutoff={:?}, processed_shas_count={}", legacy_cutoff, state.processed_commits.len());
 
-    if commits.is_empty() {
+    for commit in commits {
+        debug!("Considering sha={} date={}", &commit.sha[..8], commit.date);
+        if !state.processed_commits.contains(&commit.sha) {
+            let mut skip = false;
+            if let Some(cutoff) = legacy_cutoff {
+                if let Ok(commit_time) = chrono::DateTime::parse_from_rfc3339(&commit.date) {
+                    if commit_time.with_timezone(&Utc) <= cutoff {
+                        debug!("Skipping sha={} (before legacy cutoff {})", &commit.sha[..8], cutoff);
+                        skip = true;
+                    }
+                }
+            }
+
+            if !skip {
+                debug!("Accepting sha={}", &commit.sha[..8]);
+                new_commits.push(commit.clone());
+            }
+            state.processed_commits.push(commit.sha.clone());
+        } else {
+            debug!("Skipping sha={} (already processed)", &commit.sha[..8]);
+        }
+    }
+
+    // Keep only the last 1000 processed commits to avoid unbounded growth
+    if state.processed_commits.len() > 1000 {
+        let excess = state.processed_commits.len() - 1000;
+        state.processed_commits.drain(0..excess);
+    }
+
+    state.update_last_check(STATE_KEY, Utc::now().to_rfc3339());
+
+    if new_commits.is_empty() {
         info!("No commits found since last check.");
         return Ok(());
     }
@@ -102,7 +130,7 @@ async fn process_commits(
     // Group commits by repo for better AI context
     let mut repos: std::collections::HashMap<String, Vec<github::CommitInfo>> =
         std::collections::HashMap::new();
-    for commit in commits {
+    for commit in new_commits {
         repos.entry(commit.repo.clone()).or_default().push(commit);
     }
 

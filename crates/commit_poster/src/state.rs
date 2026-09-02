@@ -8,6 +8,9 @@ use tokio::fs;
 pub struct AppState {
     /// Maps full repo name (owner/repo) to the last checked timestamp (ISO8601).
     pub last_checked_repos: HashMap<String, String>,
+    /// Keep track of SHAs we've already processed so we don't duplicate.
+    #[serde(default)]
+    pub processed_commits: Vec<String>,
 }
 
 impl AppState {
