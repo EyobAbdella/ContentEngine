@@ -60,7 +60,7 @@ impl AiRequest{
         dotenv().ok();
         let api_key = env::var("GEMEINI_API_KEY").expect("GEMEINI_API_KEY not set in .env");
 
-        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent";
+        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
         let client = Client::new();
 
@@ -150,9 +150,13 @@ impl AiRequest{
         dotenv().ok();
         let api_key = env::var("GEMEINI_API_KEY").expect("GEMEINI_API_KEY not set in .env");
 
-        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent";
+        let url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
-        let client = Client::new();
+        // Use a generous timeout — large base64 payloads + thinking model need extra time
+        let client = Client::builder()
+            .timeout(std::time::Duration::from_secs(180))
+            .build()
+            .unwrap_or_else(|_| Client::new());
 
         let mut parts = vec![json!({ "text": self.input })];
 
@@ -178,7 +182,14 @@ impl AiRequest{
                     "role": "user",
                     "parts": parts
                 }
-            ]
+            ],
+            // gemini-2.5-flash is a thinking model — this disables thinking budget
+            // to get a faster response; remove or set a budget if you want reasoning
+            "generationConfig": {
+                "thinkingConfig": {
+                    "thinkingBudget": 0
+                }
+            }
         });
 
         let response = client
@@ -191,10 +202,19 @@ impl AiRequest{
 
         let response_text = response.text().await?;
         
-        let json_val: Value = serde_json::from_str(&response_text)?;
+        let json_val: Value = serde_json::from_str(&response_text)
+            .map_err(|e| anyhow::anyhow!("Failed to parse Gemini response: {} — raw: {}", e, &response_text[..response_text.len().min(500)]))?;
         
         if let Some(err) = json_val.get("error") {
             return Err(anyhow::anyhow!("Gemini API Error: {}", err));
+        }
+
+        let candidates = json_val.get("candidates").and_then(|c| c.as_array());
+        if candidates.is_none() || candidates.unwrap().is_empty() {
+            if let Some(feedback) = json_val.get("promptFeedback") {
+                return Err(anyhow::anyhow!("Gemini API blocked request: {}", feedback));
+            }
+            return Err(anyhow::anyhow!("Gemini API returned no candidates. Raw response: {}", &response_text[..response_text.len().min(500)]));
         }
 
         let text = json_val["candidates"][0]["content"]["parts"][0]["text"].as_str().unwrap_or("").to_string();

@@ -57,7 +57,7 @@ pub async fn run(){
                 let generated_caption = match caption_generator_service::generate_caption(&video_path, &model_path).await {
                     Ok(cap) => cap,
                     Err(e) => {
-                        bot.send_message(msg.chat.id, format!("Caption generation failed: {}, using fallback.", e)).await?;
+                        bot.send_message(msg.chat.id, format!("Caption generation failed:\n{:?}\nUsing fallback.", e)).await?;
                         "#memaretime #viral".to_string()
                     }
                 };
@@ -76,7 +76,7 @@ pub async fn run(){
                         .text("share_to_feed", "true")
                         .part("video", video_part);
 
-                    let service_url = "http://localhost:3000";
+                    let service_url = "https://content.e-y-o-b.tech";
 
                     bot.send_message(msg.chat.id, "Uploading to Instagram...").await?;
 
@@ -126,7 +126,7 @@ pub async fn run(){
                         .text("tags", "memaretime,shorts,viral")
                         .part("video", video_part);
 
-                    let service_url = "http://localhost:3000";
+                    let service_url = "https://content.e-y-o-b.tech";
 
                     bot.send_message(msg.chat.id, "Uploading to YouTube...").await?;
 
@@ -165,7 +165,7 @@ pub async fn run(){
                 //         .part("video", video_part);
 
                 //     let service_url = std::env::var("BASE_URL")
-                //         .unwrap_or_else(|_| "http://localhost:3000".to_string());
+                //         .unwrap_or_else(|_| "https://content.e-y-o-b.tech".to_string());
                 //     let service_url = service_url.trim_end_matches('/');
 
                 //     bot.send_message(msg.chat.id, "Uploading to TikTok...").await?;

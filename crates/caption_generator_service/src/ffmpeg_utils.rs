@@ -29,7 +29,8 @@ pub fn extract_frames(video_path: &str, output_dir: &str) -> Result<()> {
         .args([
             "-y",
             "-i", video_path,
-            "-vf", "fps=1/5",
+            "-vf", "fps=1/5,scale=-1:480",
+            "-q:v", "10",
             &output_pattern,
         ])
         .status()
